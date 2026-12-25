@@ -23,16 +23,23 @@ namespace LegacyLeon
             this.lblOsBadge = new System.Windows.Forms.Label();
             this.lblAdminBadge = new System.Windows.Forms.Label();
             this.tabStrip = new LegacyLeon.Controls.AeroTabStrip();
+            this.pnlUtilityBar = new System.Windows.Forms.Panel();
+            this.btnRefreshScan = new LegacyLeon.Controls.AeroButton();
+            this.btnHashManifest = new LegacyLeon.Controls.AeroButton();
+            this.btnExportReport = new LegacyLeon.Controls.AeroButton();
             this.pnlContent = new System.Windows.Forms.Panel();
             this.pnlBottom = new System.Windows.Forms.Panel();
             this.progressBar = new LegacyLeon.Controls.AeroProgressBar();
             this.rtbLog = new System.Windows.Forms.RichTextBox();
             this.pnlLogToolbar = new System.Windows.Forms.Panel();
             this.lblLogHeader = new System.Windows.Forms.Label();
+            this.btnToggleLog = new LegacyLeon.Controls.AeroButton();
             this.btnOpenToolsFolder = new LegacyLeon.Controls.AeroButton();
+            this.btnSaveLog = new LegacyLeon.Controls.AeroButton();
             this.btnCopyLog = new LegacyLeon.Controls.AeroButton();
             this.btnClearLog = new LegacyLeon.Controls.AeroButton();
             this.pnlHeader.SuspendLayout();
+            this.pnlUtilityBar.SuspendLayout();
             this.pnlBottom.SuspendLayout();
             this.pnlLogToolbar.SuspendLayout();
             this.SuspendLayout();
@@ -60,7 +67,7 @@ namespace LegacyLeon
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new System.Drawing.Size(161, 30);
             this.lblTitle.TabIndex = 0;
-            this.lblTitle.Text = "LEGACYLEON";
+            this.lblTitle.Text = "LEGACYLEON v1.2";
             // 
             // lblSubtitle
             // 
@@ -115,15 +122,82 @@ namespace LegacyLeon
             this.tabStrip.TabIndex = 1;
             this.tabStrip.SelectedIndexChanged += new System.EventHandler(this.tabStrip_SelectedIndexChanged);
             // 
+            // pnlUtilityBar
+            // 
+            this.pnlUtilityBar.BackColor = System.Drawing.Color.Transparent;
+            this.pnlUtilityBar.Controls.Add(this.btnRefreshScan);
+            this.pnlUtilityBar.Controls.Add(this.btnHashManifest);
+            this.pnlUtilityBar.Controls.Add(this.btnExportReport);
+            this.pnlUtilityBar.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnlUtilityBar.Location = new System.Drawing.Point(0, 110);
+            this.pnlUtilityBar.Name = "pnlUtilityBar";
+            this.pnlUtilityBar.Padding = new System.Windows.Forms.Padding(12, 3, 12, 3);
+            this.pnlUtilityBar.Size = new System.Drawing.Size(914, 32);
+            this.pnlUtilityBar.TabIndex = 2;
+            // 
+            // btnRefreshScan
+            // 
+            this.btnRefreshScan.BackColor = System.Drawing.Color.Transparent;
+            this.btnRefreshScan.BorderRadius = 4;
+            this.btnRefreshScan.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnRefreshScan.CustomIcon = null;
+            this.btnRefreshScan.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold);
+            this.btnRefreshScan.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
+            this.btnRefreshScan.IsPrimary = false;
+            this.btnRefreshScan.IsSuccessVariant = false;
+            this.btnRefreshScan.Location = new System.Drawing.Point(12, 3);
+            this.btnRefreshScan.Name = "btnRefreshScan";
+            this.btnRefreshScan.Size = new System.Drawing.Size(165, 25);
+            this.btnRefreshScan.TabIndex = 0;
+            this.btnRefreshScan.Text = "[YENİLE] Yeniden Tara";
+            this.btnRefreshScan.UseVisualStyleBackColor = false;
+            this.btnRefreshScan.Click += new System.EventHandler(this.btnRefreshScan_Click);
+            // 
+            // btnHashManifest
+            // 
+            this.btnHashManifest.BackColor = System.Drawing.Color.Transparent;
+            this.btnHashManifest.BorderRadius = 4;
+            this.btnHashManifest.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnHashManifest.CustomIcon = null;
+            this.btnHashManifest.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold);
+            this.btnHashManifest.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
+            this.btnHashManifest.IsPrimary = false;
+            this.btnHashManifest.IsSuccessVariant = false;
+            this.btnHashManifest.Location = new System.Drawing.Point(183, 3);
+            this.btnHashManifest.Name = "btnHashManifest";
+            this.btnHashManifest.Size = new System.Drawing.Size(175, 25);
+            this.btnHashManifest.TabIndex = 1;
+            this.btnHashManifest.Text = "[SHA-256] Paket Onayla";
+            this.btnHashManifest.UseVisualStyleBackColor = false;
+            this.btnHashManifest.Click += new System.EventHandler(this.btnHashManifest_Click);
+            // 
+            // btnExportReport
+            // 
+            this.btnExportReport.BackColor = System.Drawing.Color.Transparent;
+            this.btnExportReport.BorderRadius = 4;
+            this.btnExportReport.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnExportReport.CustomIcon = null;
+            this.btnExportReport.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold);
+            this.btnExportReport.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
+            this.btnExportReport.IsPrimary = false;
+            this.btnExportReport.IsSuccessVariant = false;
+            this.btnExportReport.Location = new System.Drawing.Point(364, 3);
+            this.btnExportReport.Name = "btnExportReport";
+            this.btnExportReport.Size = new System.Drawing.Size(175, 25);
+            this.btnExportReport.TabIndex = 2;
+            this.btnExportReport.Text = "[RAPOR] Sistem Raporu";
+            this.btnExportReport.UseVisualStyleBackColor = false;
+            this.btnExportReport.Click += new System.EventHandler(this.btnExportReport_Click);
+            // 
             // pnlContent
             // 
             this.pnlContent.BackColor = System.Drawing.Color.Transparent;
             this.pnlContent.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pnlContent.Location = new System.Drawing.Point(0, 110);
+            this.pnlContent.Location = new System.Drawing.Point(0, 142);
             this.pnlContent.Name = "pnlContent";
-            this.pnlContent.Padding = new System.Windows.Forms.Padding(12, 8, 12, 8);
-            this.pnlContent.Size = new System.Drawing.Size(914, 382);
-            this.pnlContent.TabIndex = 2;
+            this.pnlContent.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
+            this.pnlContent.Size = new System.Drawing.Size(914, 350);
+            this.pnlContent.TabIndex = 3;
             // 
             // pnlBottom
             // 
@@ -136,7 +210,7 @@ namespace LegacyLeon
             this.pnlBottom.Name = "pnlBottom";
             this.pnlBottom.Padding = new System.Windows.Forms.Padding(12, 0, 12, 10);
             this.pnlBottom.Size = new System.Drawing.Size(914, 184);
-            this.pnlBottom.TabIndex = 3;
+            this.pnlBottom.TabIndex = 4;
             // 
             // progressBar
             // 
@@ -150,12 +224,15 @@ namespace LegacyLeon
             this.progressBar.Name = "progressBar";
             this.progressBar.ShowPercentage = true;
             this.progressBar.Size = new System.Drawing.Size(890, 18);
+            this.progressBar.StatusText = "Hazır";
             this.progressBar.TabIndex = 0;
             this.progressBar.Value = 0;
             // 
             // pnlLogToolbar
             // 
+            this.pnlLogToolbar.Controls.Add(this.btnToggleLog);
             this.pnlLogToolbar.Controls.Add(this.btnOpenToolsFolder);
+            this.pnlLogToolbar.Controls.Add(this.btnSaveLog);
             this.pnlLogToolbar.Controls.Add(this.btnCopyLog);
             this.pnlLogToolbar.Controls.Add(this.btnClearLog);
             this.pnlLogToolbar.Controls.Add(this.lblLogHeader);
@@ -177,6 +254,25 @@ namespace LegacyLeon
             this.lblLogHeader.Text = "Aktivite & İşlem Günlüğü";
             this.lblLogHeader.UseMnemonic = false;
             // 
+            // btnToggleLog
+            // 
+            this.btnToggleLog.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnToggleLog.BackColor = System.Drawing.Color.Transparent;
+            this.btnToggleLog.BorderRadius = 4;
+            this.btnToggleLog.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnToggleLog.CustomIcon = null;
+            this.btnToggleLog.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold);
+            this.btnToggleLog.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
+            this.btnToggleLog.IsPrimary = false;
+            this.btnToggleLog.IsSuccessVariant = false;
+            this.btnToggleLog.Location = new System.Drawing.Point(480, 3);
+            this.btnToggleLog.Name = "btnToggleLog";
+            this.btnToggleLog.Size = new System.Drawing.Size(84, 24);
+            this.btnToggleLog.TabIndex = 5;
+            this.btnToggleLog.Text = "[DARALT]";
+            this.btnToggleLog.UseVisualStyleBackColor = false;
+            this.btnToggleLog.Click += new System.EventHandler(this.btnToggleLog_Click);
+            // 
             // btnOpenToolsFolder
             // 
             this.btnOpenToolsFolder.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -188,13 +284,32 @@ namespace LegacyLeon
             this.btnOpenToolsFolder.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
             this.btnOpenToolsFolder.IsPrimary = false;
             this.btnOpenToolsFolder.IsSuccessVariant = false;
-            this.btnOpenToolsFolder.Location = new System.Drawing.Point(556, 3);
+            this.btnOpenToolsFolder.Location = new System.Drawing.Point(568, 3);
             this.btnOpenToolsFolder.Name = "btnOpenToolsFolder";
-            this.btnOpenToolsFolder.Size = new System.Drawing.Size(138, 24);
-            this.btnOpenToolsFolder.TabIndex = 3;
-            this.btnOpenToolsFolder.Text = "[KLASÖR] tools/";
+            this.btnOpenToolsFolder.Size = new System.Drawing.Size(72, 24);
+            this.btnOpenToolsFolder.TabIndex = 4;
+            this.btnOpenToolsFolder.Text = "[tools/]";
             this.btnOpenToolsFolder.UseVisualStyleBackColor = false;
             this.btnOpenToolsFolder.Click += new System.EventHandler(this.btnOpenToolsFolder_Click);
+            // 
+            // btnSaveLog
+            // 
+            this.btnSaveLog.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnSaveLog.BackColor = System.Drawing.Color.Transparent;
+            this.btnSaveLog.BorderRadius = 4;
+            this.btnSaveLog.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveLog.CustomIcon = null;
+            this.btnSaveLog.Font = new System.Drawing.Font("Segoe UI", 8.25F, System.Drawing.FontStyle.Bold);
+            this.btnSaveLog.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
+            this.btnSaveLog.IsPrimary = false;
+            this.btnSaveLog.IsSuccessVariant = false;
+            this.btnSaveLog.Location = new System.Drawing.Point(644, 3);
+            this.btnSaveLog.Name = "btnSaveLog";
+            this.btnSaveLog.Size = new System.Drawing.Size(76, 24);
+            this.btnSaveLog.TabIndex = 3;
+            this.btnSaveLog.Text = "[KAYDET]";
+            this.btnSaveLog.UseVisualStyleBackColor = false;
+            this.btnSaveLog.Click += new System.EventHandler(this.btnSaveLog_Click);
             // 
             // btnCopyLog
             // 
@@ -207,9 +322,9 @@ namespace LegacyLeon
             this.btnCopyLog.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
             this.btnCopyLog.IsPrimary = false;
             this.btnCopyLog.IsSuccessVariant = false;
-            this.btnCopyLog.Location = new System.Drawing.Point(700, 3);
+            this.btnCopyLog.Location = new System.Drawing.Point(724, 3);
             this.btnCopyLog.Name = "btnCopyLog";
-            this.btnCopyLog.Size = new System.Drawing.Size(92, 24);
+            this.btnCopyLog.Size = new System.Drawing.Size(82, 24);
             this.btnCopyLog.TabIndex = 2;
             this.btnCopyLog.Text = "[KOPYALA]";
             this.btnCopyLog.UseVisualStyleBackColor = false;
@@ -226,9 +341,9 @@ namespace LegacyLeon
             this.btnClearLog.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(23)))), ((int)(((byte)(42)))));
             this.btnClearLog.IsPrimary = false;
             this.btnClearLog.IsSuccessVariant = false;
-            this.btnClearLog.Location = new System.Drawing.Point(798, 3);
+            this.btnClearLog.Location = new System.Drawing.Point(810, 3);
             this.btnClearLog.Name = "btnClearLog";
-            this.btnClearLog.Size = new System.Drawing.Size(90, 24);
+            this.btnClearLog.Size = new System.Drawing.Size(78, 24);
             this.btnClearLog.TabIndex = 1;
             this.btnClearLog.Text = "[TEMİZLE]";
             this.btnClearLog.UseVisualStyleBackColor = false;
@@ -256,15 +371,17 @@ namespace LegacyLeon
             this.ClientSize = new System.Drawing.Size(914, 676);
             this.Controls.Add(this.pnlContent);
             this.Controls.Add(this.pnlBottom);
+            this.Controls.Add(this.pnlUtilityBar);
             this.Controls.Add(this.tabStrip);
             this.Controls.Add(this.pnlHeader);
             this.MinimumSize = new System.Drawing.Size(760, 520);
             this.Name = "MainForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "LegacyLeon — Windows XP / Vista Modernization & Provisioning Utility";
+            this.Text = "LegacyLeon v1.2 — Windows XP / Vista Modernization & Provisioning Utility";
             this.Load += new System.EventHandler(this.MainForm_Load);
             this.pnlHeader.ResumeLayout(false);
             this.pnlHeader.PerformLayout();
+            this.pnlUtilityBar.ResumeLayout(false);
             this.pnlBottom.ResumeLayout(false);
             this.pnlLogToolbar.ResumeLayout(false);
             this.pnlLogToolbar.PerformLayout();
@@ -280,12 +397,18 @@ namespace LegacyLeon
         private System.Windows.Forms.Label lblOsBadge;
         private System.Windows.Forms.Label lblAdminBadge;
         private LegacyLeon.Controls.AeroTabStrip tabStrip;
+        private System.Windows.Forms.Panel pnlUtilityBar;
+        private LegacyLeon.Controls.AeroButton btnRefreshScan;
+        private LegacyLeon.Controls.AeroButton btnHashManifest;
+        private LegacyLeon.Controls.AeroButton btnExportReport;
         private System.Windows.Forms.Panel pnlContent;
         private System.Windows.Forms.Panel pnlBottom;
         private LegacyLeon.Controls.AeroProgressBar progressBar;
         private System.Windows.Forms.Panel pnlLogToolbar;
         private System.Windows.Forms.Label lblLogHeader;
+        private LegacyLeon.Controls.AeroButton btnToggleLog;
         private LegacyLeon.Controls.AeroButton btnOpenToolsFolder;
+        private LegacyLeon.Controls.AeroButton btnSaveLog;
         private LegacyLeon.Controls.AeroButton btnCopyLog;
         private LegacyLeon.Controls.AeroButton btnClearLog;
         private System.Windows.Forms.RichTextBox rtbLog;

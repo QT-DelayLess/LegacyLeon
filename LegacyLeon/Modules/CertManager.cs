@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography.X509Certificates;
+using System.Windows.Forms;
+using System.Xml;
 using Microsoft.Win32;
 
 namespace LegacyLeon.Modules
@@ -428,6 +431,316 @@ namespace LegacyLeon.Modules
                 {
                     logger($"[HATA] Tarayıcı başlatılamadı: {ex.Message}", LogLevel.Error);
                 }
+            }
+        }
+
+        private static string SstLastImportBackupPath =>
+            Path.Combine(ProcessRunner.BackupsDirectory, "sst_last_import.xml");
+
+        /// <summary>
+        /// Imports certificates from an offline Microsoft Serialized Certificate Store (.sst) file
+        /// into LocalMachine\Root or LocalMachine\CertificateAuthority using .NET 4.0 X509Certificate2Collection.Import.
+        /// Backs up pre-existing thumbprints and tracks only newly added certificates for rollback.
+        /// </summary>
+        public static bool ImportSerializedCertificateStore(
+            Control uiOwner,
+            string sstFilePath,
+            StoreName targetStore,
+            Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            if (!ProcessRunner.RequireAdministrator("Çevrimdışı .sst Sertifika İçe Aktarımı", logger))
+                return false;
+
+            if (targetStore != StoreName.Root && targetStore != StoreName.CertificateAuthority)
+            {
+                logger($"[HATA] Desteklenmeyen hedef sertifika deposu: {targetStore}. Yalnızca Root veya CertificateAuthority desteklenir.", LogLevel.Error);
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(sstFilePath) || !File.Exists(sstFilePath))
+            {
+                logger("[HATA] Geçerli bir '.sst' sertifika deposu dosyası seçilmedi.", LogLevel.Error);
+                return false;
+            }
+
+            var fi = new FileInfo(sstFilePath);
+            if (!string.Equals(fi.Extension, ".sst", StringComparison.OrdinalIgnoreCase) || fi.Length < 32)
+            {
+                logger($"[HATA] Seçilen dosya geçerli bir '.sst' dosyası değil veya boyutu çok küçük: '{fi.Name}'.", LogLevel.Error);
+                return false;
+            }
+
+            var imported = new X509Certificate2Collection();
+            try
+            {
+                imported.Import(sstFilePath);
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] '.sst' dosyası okunamadı ({fi.Name}): {ex.Message}", LogLevel.Error);
+                return false;
+            }
+
+            if (imported.Count == 0)
+            {
+                logger($"[UYARI] '{fi.Name}' içerisinde içe aktarılacak sertifika bulunamadı.", LogLevel.Warning);
+                return false;
+            }
+
+            string storeLabel = targetStore == StoreName.Root
+                ? "LocalMachine\\Root (Güvenilen Kök Sertifika Yetkilileri)"
+                : "LocalMachine\\CA (Ara Sertifika Yetkilileri)";
+
+            var confirm = new PackageConfirmationInfo
+            {
+                PackageName = $"Çevrimdışı .sst Sertifika Deposu İçe Aktarımı ({fi.Name})",
+                Version = $"{imported.Count} sertifika",
+                TargetOs = storeLabel,
+                Architecture = ".NET 4.0 X509Certificate2Collection",
+                ChangeSummary =
+                    $"'{fi.Name}' dosyasındaki {imported.Count} sertifika incelenecek ve yalnızca depoda henüz mevcut olmayan sertifikalar '{storeLabel}' deposuna eklenecektir.\r\n" +
+                    "İşlem öncesinde mevcut sertifika parmak izleri (thumbprint) 'tools\\backups\\' dizinine yedeklenir ve son içe aktarma tek tıkla geri alınabilir.",
+                RequiresRestart = false,
+                BackupAvailable = true,
+                IsReversible = true
+            };
+
+            if (!PackageInstaller.ConfirmSystemOperation(uiOwner, confirm))
+            {
+                logger("[İPTAL] Kullanıcı '.sst' sertifika içe aktarma işlemini iptal etti.", LogLevel.Info);
+                return false;
+            }
+
+            X509Store store = null;
+            try
+            {
+                store = new X509Store(targetStore, StoreLocation.LocalMachine);
+                store.Open(OpenFlags.ReadWrite);
+
+                var existingThumbprints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (X509Certificate2 existing in store.Certificates)
+                {
+                    if (!string.IsNullOrEmpty(existing.Thumbprint))
+                        existingThumbprints.Add(existing.Thumbprint);
+                }
+
+                var added = new List<X509Certificate2>();
+                int skipped = 0;
+
+                foreach (X509Certificate2 cert in imported)
+                {
+                    if (string.IsNullOrEmpty(cert.Thumbprint) || existingThumbprints.Contains(cert.Thumbprint))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    store.Add(cert);
+                    added.Add(cert);
+                    existingThumbprints.Add(cert.Thumbprint);
+                }
+
+                SaveSstBackupManifest(targetStore, fi.Name, store.Certificates, added, logger);
+                logger(
+                    $"[BAŞARILI] '{fi.Name}' içe aktarıldı -> {storeLabel} | Yeni eklenen: {added.Count}, Zaten mevcut: {skipped}.",
+                    LogLevel.Success);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] '.sst' sertifikaları '{storeLabel}' deposuna eklenemedi: {ex.Message}", LogLevel.Error);
+                return false;
+            }
+            finally
+            {
+                store?.Close();
+            }
+        }
+
+        private static void SaveSstBackupManifest(
+            StoreName storeName,
+            string sourceFileName,
+            X509Certificate2Collection allCurrentAfterImport,
+            List<X509Certificate2> addedCerts,
+            Action<string, LogLevel> logger)
+        {
+            try
+            {
+                Directory.CreateDirectory(ProcessRunner.BackupsDirectory);
+                var addedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in addedCerts)
+                {
+                    if (!string.IsNullOrEmpty(c.Thumbprint))
+                        addedSet.Add(c.Thumbprint);
+                }
+
+                var doc = new XmlDocument();
+                XmlElement root = doc.CreateElement("SstImportBackup");
+                root.SetAttribute("StoreName", storeName.ToString());
+                root.SetAttribute("SourceFile", sourceFileName ?? string.Empty);
+                root.SetAttribute("Timestamp", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+
+                XmlElement existingNode = doc.CreateElement("ExistingThumbprints");
+                foreach (X509Certificate2 c in allCurrentAfterImport)
+                {
+                    if (!string.IsNullOrEmpty(c.Thumbprint) && !addedSet.Contains(c.Thumbprint))
+                    {
+                        XmlElement tp = doc.CreateElement("Thumbprint");
+                        tp.InnerText = c.Thumbprint;
+                        existingNode.AppendChild(tp);
+                    }
+                }
+                root.AppendChild(existingNode);
+
+                XmlElement addedNode = doc.CreateElement("AddedCertificates");
+                foreach (X509Certificate2 c in addedCerts)
+                {
+                    XmlElement item = doc.CreateElement("Certificate");
+                    item.SetAttribute("Thumbprint", c.Thumbprint ?? string.Empty);
+                    item.SetAttribute("Subject", c.Subject ?? string.Empty);
+                    addedNode.AppendChild(item);
+                }
+                root.AppendChild(addedNode);
+                doc.AppendChild(root);
+
+                string archivePath = Path.Combine(
+                    ProcessRunner.BackupsDirectory,
+                    $"sst_import_{storeName}_{DateTime.Now:yyyyMMdd_HHmmss}.xml");
+                doc.Save(archivePath);
+                doc.Save(SstLastImportBackupPath);
+
+                logger($"[YEDEK] Sertifika deposu parmak izi yedeği kaydedildi: '{archivePath}'", LogLevel.Info);
+            }
+            catch (Exception ex)
+            {
+                logger($"[UYARI] '.sst' yedeği kaydedilemedi: {ex.Message}", LogLevel.Warning);
+            }
+        }
+
+        /// <summary>
+        /// Rolls back only the newly added certificates from the most recent offline .sst import.
+        /// Never removes pre-existing certificates recorded in ExistingThumbprints.
+        /// </summary>
+        public static bool RollbackLastSstImport(Control uiOwner, Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            if (!ProcessRunner.RequireAdministrator("Son .sst Sertifika Aktarımını Geri Alma", logger))
+                return false;
+
+            if (!File.Exists(SstLastImportBackupPath))
+            {
+                logger("[UYARI] Geri alınacak kayıtlı bir '.sst' sertifika aktarımı bulunamadı.", LogLevel.Warning);
+                return false;
+            }
+
+            try
+            {
+                var doc = new XmlDocument();
+                doc.Load(SstLastImportBackupPath);
+                XmlNode root = doc.SelectSingleNode("/SstImportBackup");
+                if (root == null || root.Attributes == null)
+                {
+                    logger("[HATA] '.sst' yedek dosyası okunamadı.", LogLevel.Error);
+                    return false;
+                }
+
+                string storeNameRaw = root.Attributes["StoreName"]?.Value ?? "Root";
+                StoreName targetStore = string.Equals(storeNameRaw, "CertificateAuthority", StringComparison.OrdinalIgnoreCase)
+                    ? StoreName.CertificateAuthority
+                    : StoreName.Root;
+                string sourceFile = root.Attributes["SourceFile"]?.Value ?? "dosya";
+
+                var existingSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                XmlNodeList existingNodes = root.SelectNodes("ExistingThumbprints/Thumbprint");
+                if (existingNodes != null)
+                {
+                    foreach (XmlNode n in existingNodes)
+                    {
+                        if (!string.IsNullOrEmpty(n.InnerText))
+                            existingSet.Add(n.InnerText.Trim());
+                    }
+                }
+
+                var toRemove = new List<string>();
+                XmlNodeList addedNodes = root.SelectNodes("AddedCertificates/Certificate");
+                if (addedNodes != null)
+                {
+                    foreach (XmlNode n in addedNodes)
+                    {
+                        string tp = n.Attributes?["Thumbprint"]?.Value;
+                        if (!string.IsNullOrEmpty(tp) && !existingSet.Contains(tp))
+                        {
+                            toRemove.Add(tp);
+                        }
+                    }
+                }
+
+                if (toRemove.Count == 0)
+                {
+                    logger("[BİLGİ] Son '.sst' aktarımında geri alınacak yeni sertifika kaydı yok.", LogLevel.Info);
+                    File.Delete(SstLastImportBackupPath);
+                    return true;
+                }
+
+                var confirm = new PackageConfirmationInfo
+                {
+                    PackageName = $"Son .sst Aktarımını Geri Al ({sourceFile})",
+                    Version = $"{toRemove.Count} sertifika",
+                    TargetOs = $"LocalMachine\\{targetStore}",
+                    Architecture = "X509Store",
+                    ChangeSummary =
+                        $"Yalnızca '{sourceFile}' aktarımıyla yeni eklenen {toRemove.Count} sertifika kaldırılacaktır. " +
+                        "İşlem öncesinde zaten mevcut olan hiçbir sertifikaya dokunulmaz.",
+                    RequiresRestart = false,
+                    BackupAvailable = true,
+                    IsReversible = true
+                };
+
+                if (!PackageInstaller.ConfirmSystemOperation(uiOwner, confirm))
+                {
+                    logger("[İPTAL] '.sst' geri alma işlemi iptal edildi.", LogLevel.Info);
+                    return false;
+                }
+
+                X509Store store = null;
+                int removedCount = 0;
+                try
+                {
+                    store = new X509Store(targetStore, StoreLocation.LocalMachine);
+                    store.Open(OpenFlags.ReadWrite);
+
+                    var removeSet = new HashSet<string>(toRemove, StringComparer.OrdinalIgnoreCase);
+                    var matching = new List<X509Certificate2>();
+                    foreach (X509Certificate2 cert in store.Certificates)
+                    {
+                        if (!string.IsNullOrEmpty(cert.Thumbprint) && removeSet.Contains(cert.Thumbprint))
+                        {
+                            matching.Add(cert);
+                        }
+                    }
+
+                    foreach (X509Certificate2 cert in matching)
+                    {
+                        store.Remove(cert);
+                        removedCount++;
+                    }
+                }
+                finally
+                {
+                    store?.Close();
+                }
+
+                File.Delete(SstLastImportBackupPath);
+                logger($"[BAŞARILI] Son '.sst' aktarımı geri alındı: {removedCount} sertifika kaldırıldı (LocalMachine\\{targetStore}).", LogLevel.Success);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] '.sst' aktarımı geri alınırken hata: {ex.Message}", LogLevel.Error);
+                return false;
             }
         }
     }

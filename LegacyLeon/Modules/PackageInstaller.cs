@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -7,6 +8,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Windows.Forms;
+using LegacyLeon.Theme;
 using Microsoft.Win32;
 
 namespace LegacyLeon.Modules
@@ -643,6 +645,261 @@ namespace LegacyLeon.Modules
             catch (Exception ex)
             {
                 logger?.Invoke($"[HATA] Bağlantı açılamadı ({entry.OfficialSourceUrl}): {ex.Message}", LogLevel.Error);
+            }
+        }
+
+        private class ManifestComboItem
+        {
+            public PackageManifestEntry Entry;
+            public override string ToString()
+            {
+                string hashTag = (string.IsNullOrEmpty(Entry.Sha256) || Entry.Sha256.Trim().Length != 64)
+                    ? "[SHA-256 BOŞ]"
+                    : "[SHA-256 TANIMLI]";
+                return $"{Entry.Id} — {Entry.FileName} {hashTag}";
+            }
+        }
+
+        /// <summary>
+        /// In-app helper that inspects a user-selected local installer under tools\ (size, SHA256Managed,
+        /// Authenticode signer, PE architecture) and writes the approved SHA-256 hash into Packages.xml
+        /// with automatic Packages.xml.bak and timestamped backups.
+        /// </summary>
+        public static void ShowHashApprovalDialog(
+            IWin32Window owner,
+            Action<string, LogLevel> logger,
+            Action onManifestUpdated)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            string selectedPath;
+            using (var ofd = new OpenFileDialog())
+            {
+                ofd.Title = "SHA-256 Hesaplanacak & Onaylanacak Kurulum Paketini Seçin";
+                ofd.Filter = "Kurulum Paketleri (*.exe;*.msi;*.msu)|*.exe;*.msi;*.msu|Tüm Dosyalar (*.*)|*.*";
+                if (Directory.Exists(ProcessRunner.ToolsDirectory))
+                {
+                    ofd.InitialDirectory = ProcessRunner.ToolsDirectory;
+                }
+                if (ofd.ShowDialog(owner) != DialogResult.OK)
+                    return;
+                selectedPath = ofd.FileName;
+            }
+
+            if (string.IsNullOrEmpty(selectedPath) || !File.Exists(selectedPath))
+                return;
+
+            var fi = new FileInfo(selectedPath);
+            string computedHash = ComputeSha256Managed(selectedPath);
+            string signer;
+            string sigErr;
+            bool signed = VerifyAuthenticodeSignature(selectedPath, out signer, out sigErr);
+            string archText = "N/A";
+            if (string.Equals(fi.Extension, ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                ushort peMachine;
+                string peErr;
+                if (ProcessRunner.ValidatePeBinaryArchitecture(selectedPath, false, out peMachine, out peErr))
+                {
+                    archText = peMachine == ProcessRunner.IMAGE_FILE_MACHINE_AMD64 ? "x64 (AMD64)" :
+                               peMachine == ProcessRunner.IMAGE_FILE_MACHINE_I386 ? "x86 (i386)" : $"0x{peMachine:X4}";
+                }
+                else
+                {
+                    archText = "PE Hata: " + peErr;
+                }
+            }
+
+            PackageCatalog.ReloadCatalog();
+            var packages = PackageCatalog.GetAllPackages();
+
+            using (var dlg = new Form())
+            {
+                dlg.Text = "LegacyLeon — SHA-256 Doğrulama & Packages.xml Onay Yardımcısı";
+                dlg.Size = new Size(640, 355);
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.BackColor = AeroTheme.BgGradientTop;
+                dlg.Font = AeroTheme.GetSafeFont(8.5f);
+
+                var lblFile = new Label
+                {
+                    Text = $"Dosya: {fi.Name}  |  Boyut: {fi.Length:N0} bayt  |  Mimari: {archText}",
+                    Location = new Point(16, 14),
+                    Size = new Size(592, 20),
+                    ForeColor = AeroTheme.TextDark,
+                    Font = AeroTheme.GetSafeFont(8.5f, FontStyle.Bold)
+                };
+                dlg.Controls.Add(lblFile);
+
+                var lblPath = new Label
+                {
+                    Text = $"Konum: {selectedPath}",
+                    Location = new Point(16, 36),
+                    Size = new Size(592, 18),
+                    ForeColor = AeroTheme.TextMuted
+                };
+                dlg.Controls.Add(lblPath);
+
+                var lblHashTitle = new Label
+                {
+                    Text = "Hesaplanan SHA-256 (SHA256Managed):",
+                    Location = new Point(16, 66),
+                    Size = new Size(280, 18),
+                    ForeColor = AeroTheme.TextDark
+                };
+                dlg.Controls.Add(lblHashTitle);
+
+                var txtHash = new TextBox
+                {
+                    Text = computedHash ?? string.Empty,
+                    Location = new Point(16, 86),
+                    Size = new Size(492, 23),
+                    ReadOnly = true,
+                    Font = AeroTheme.GetSafeMonospaceFont(8.5f)
+                };
+                dlg.Controls.Add(txtHash);
+
+                var btnCopyHash = new Button
+                {
+                    Text = "Kopyala",
+                    Location = new Point(514, 85),
+                    Size = new Size(92, 25)
+                };
+                btnCopyHash.Click += (s, e) =>
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(txtHash.Text))
+                        {
+                            Clipboard.SetText(txtHash.Text, TextDataFormat.UnicodeText);
+                            logger($"[SHA-256] '{fi.Name}' özeti panoya kopyalandı.", LogLevel.Info);
+                        }
+                    }
+                    catch (ExternalException ex)
+                    {
+                        logger($"[UYARI] Pano kilitli olduğu için hash kopyalanamadı (0x{ex.ErrorCode:X8}).", LogLevel.Warning);
+                    }
+                };
+                dlg.Controls.Add(btnCopyHash);
+
+                var lblSig = new Label
+                {
+                    Text = signed
+                        ? $"Authenticode İmza: [GEÇERLİ] {signer}"
+                        : $"Authenticode İmza: [YOK / UYARI] {sigErr}",
+                    Location = new Point(16, 120),
+                    Size = new Size(592, 34),
+                    ForeColor = signed ? AeroTheme.SuccessDark : Color.FromArgb(180, 83, 9)
+                };
+                dlg.Controls.Add(lblSig);
+
+                var lblTarget = new Label
+                {
+                    Text = "Eşleştirilecek Packages.xml Kaydı:",
+                    Location = new Point(16, 162),
+                    Size = new Size(280, 18),
+                    ForeColor = AeroTheme.TextDark
+                };
+                dlg.Controls.Add(lblTarget);
+
+                var cmbPackages = new ComboBox
+                {
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    Location = new Point(16, 184),
+                    Size = new Size(590, 23)
+                };
+
+                int matchedIndex = -1;
+                for (int i = 0; i < packages.Count; i++)
+                {
+                    cmbPackages.Items.Add(new ManifestComboItem { Entry = packages[i] });
+                    if (string.Equals(packages[i].FileName, fi.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchedIndex = i;
+                    }
+                }
+                if (matchedIndex >= 0) cmbPackages.SelectedIndex = matchedIndex;
+                else if (cmbPackages.Items.Count > 0) cmbPackages.SelectedIndex = 0;
+                dlg.Controls.Add(cmbPackages);
+
+                var lblLocationNote = new Label
+                {
+                    Location = new Point(16, 218),
+                    Size = new Size(590, 40),
+                    ForeColor = AeroTheme.TextMuted
+                };
+                Action updateNote = () =>
+                {
+                    var sel = cmbPackages.SelectedItem as ManifestComboItem;
+                    if (sel == null)
+                    {
+                        lblLocationNote.Text = string.Empty;
+                        return;
+                    }
+                    string expectedFull = Path.Combine(ProcessRunner.ToolsDirectory, sel.Entry.RelativePath);
+                    bool inExpectedSpot = File.Exists(expectedFull);
+                    lblLocationNote.Text = inExpectedSpot
+                        ? $"Bilgi: '{expectedFull}' konumunda dosya mevcut. Yazmadan önce 'Packages.xml.bak' yedeği alınır."
+                        : $"Not: Seçili paket beklenen konumda ('tools\\{sel.Entry.RelativePath}') henüz görünmüyor. Hash yazıldıktan sonra dosyayı oraya kopyalayın.";
+                };
+                cmbPackages.SelectedIndexChanged += (s, e) => updateNote();
+                updateNote();
+                dlg.Controls.Add(lblLocationNote);
+
+                var btnWrite = new Button
+                {
+                    Text = "Packages.xml'e Yaz (Yedekli)",
+                    Location = new Point(16, 272),
+                    Size = new Size(215, 32),
+                    Font = AeroTheme.GetSafeFont(8.5f, FontStyle.Bold)
+                };
+                btnWrite.Click += (s, e) =>
+                {
+                    var sel = cmbPackages.SelectedItem as ManifestComboItem;
+                    if (sel == null || string.IsNullOrEmpty(computedHash))
+                        return;
+
+                    var confirm = new PackageConfirmationInfo
+                    {
+                        PackageName = $"Packages.xml SHA-256 Onayı ({sel.Entry.Id})",
+                        Version = fi.Name,
+                        TargetOs = "tools\\packages\\Packages.xml",
+                        Architecture = archText,
+                        ChangeSummary =
+                            $"Seçilen dosyanın SHA-256 özeti manifeste yazılacaktır:\r\n{computedHash}\r\n\r\n" +
+                            $"Dosya Boyutu: {fi.Length:N0} bayt\r\n" +
+                            $"İmza: {(signed ? signer : "İmzasız / Doğrulanamadı")}\r\n\r\n" +
+                            "Önceki manifest 'Packages.xml.bak' olarak yedeklenecektir.",
+                        RequiresRestart = false,
+                        BackupAvailable = true,
+                        IsReversible = true
+                    };
+
+                    if (!ConfirmSystemOperation(dlg, confirm))
+                        return;
+
+                    if (PackageCatalog.UpdatePackageSha256WithBackup(sel.Entry.Id, computedHash, logger))
+                    {
+                        onManifestUpdated?.Invoke();
+                        dlg.Close();
+                    }
+                };
+                dlg.Controls.Add(btnWrite);
+
+                var btnClose = new Button
+                {
+                    Text = "Kapat",
+                    Location = new Point(514, 272),
+                    Size = new Size(92, 32),
+                    DialogResult = DialogResult.Cancel
+                };
+                dlg.Controls.Add(btnClose);
+                dlg.CancelButton = btnClose;
+
+                dlg.ShowDialog(owner);
             }
         }
     }

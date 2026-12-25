@@ -19,6 +19,7 @@ namespace LegacyLeon.Controls
         private int _maximum = 100;
         private int _borderRadius = 5;
         private bool _showPercentage = true;
+        private string _statusText = string.Empty;
 
         public AeroProgressBar()
         {
@@ -97,6 +98,18 @@ namespace LegacyLeon.Controls
             }
         }
 
+        [Category("Appearance")]
+        [DefaultValue("")]
+        public string StatusText
+        {
+            get => _statusText;
+            set
+            {
+                _statusText = value ?? string.Empty;
+                Invalidate();
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -167,19 +180,29 @@ namespace LegacyLeon.Controls
                 }
             }
 
-            // Percentage text overlay
-            if (_showPercentage)
+            // Status / Percentage text overlay
+            if (_showPercentage || !string.IsNullOrEmpty(_statusText))
             {
                 int pct = (int)((float)(_value - _minimum) / (_maximum - _minimum) * 100);
-                string text = $"{pct}%";
+                string text;
+                if (!string.IsNullOrEmpty(_statusText))
+                {
+                    text = (_value <= _minimum || !_showPercentage)
+                        ? _statusText
+                        : $"{_statusText} ({pct}%)";
+                }
+                else
+                {
+                    text = $"{pct}%";
+                }
 
                 // Shadow
                 var shadowRect = new Rectangle(rect.X, rect.Y + 1, rect.Width, rect.Height);
                 TextRenderer.DrawText(g, text, Font, shadowRect, Color.FromArgb(80, 255, 255, 255),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
                 TextRenderer.DrawText(g, text, Font, rect, AeroTheme.TextDark,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
     }

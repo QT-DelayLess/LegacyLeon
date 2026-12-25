@@ -331,46 +331,6 @@ namespace LegacyLeon.Theme
         }
 
         /// <summary>
-        /// Renders a multi-layer Frutiger Aero glass glow with smooth gradients and border stroke.
-        /// </summary>
-        public static void DrawGlassGlow(Graphics g, Rectangle bounds, Color topColor, Color bottomColor, Color borderColor, int radius)
-        {
-            if (g == null || bounds.Width <= 1 || bounds.Height <= 1) return;
-
-            using (var path = CreateRoundedRectanglePath(bounds, radius))
-            {
-                // Gradient fill
-                using (var brush = new LinearGradientBrush(bounds, topColor, bottomColor, LinearGradientMode.Vertical))
-                {
-                    g.FillPath(brush, path);
-                }
-
-                // Top glossy highlight
-                DrawGlossyHighlight(g, bounds, radius);
-
-                // Outer border
-                using (var pen = new Pen(borderColor, 1f))
-                {
-                    g.DrawPath(pen, path);
-                }
-
-                // Inner soft translucent reflection stroke (Vista Aero glass depth)
-                if (bounds.Width > 4 && bounds.Height > 4)
-                {
-                    var innerRect = new Rectangle(bounds.X + 1, bounds.Y + 1, bounds.Width - 2, bounds.Height - 2);
-                    if (innerRect.Width > 0 && innerRect.Height > 0)
-                    {
-                        using (var innerPath = CreateRoundedRectanglePath(innerRect, Math.Max(1, radius - 1)))
-                        using (var innerPen = new Pen(Color.FromArgb(60, 255, 255, 255), 1f))
-                        {
-                            g.DrawPath(innerPen, innerPath);
-                        }
-                    }
-                }
-            }
-        }
-
-        /// <summary>
         /// Paints the full-window Frutiger Aero aqua background gradient.
         /// </summary>
         public static void PaintBackgroundGradient(Graphics g, Rectangle bounds)

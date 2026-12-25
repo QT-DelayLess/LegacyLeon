@@ -16,7 +16,6 @@ namespace LegacyLeon.Controls
     {
         private int _borderRadius = 8;
         private string _title = string.Empty;
-        private string _subtitle = string.Empty;
         private Image _cardIcon;
         private bool _showHeader = true;
         private Color _headerColor = AeroTheme.CardHeaderFill;
@@ -57,18 +56,6 @@ namespace LegacyLeon.Controls
             set
             {
                 _title = value;
-                Invalidate();
-            }
-        }
-
-        [Category("Appearance")]
-        [DefaultValue("")]
-        public string Subtitle
-        {
-            get => _subtitle;
-            set
-            {
-                _subtitle = value;
                 Invalidate();
             }
         }

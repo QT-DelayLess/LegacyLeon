@@ -143,7 +143,6 @@ namespace LegacyLeon.Modules
         public static PackageStatus InstallIrfanView(
             Control uiOwner,
             bool associateImages,
-            bool launchAfterInstall,
             Action<string, LogLevel> logger,
             Action<int> progressCallback = null)
         {
@@ -159,10 +158,6 @@ namespace LegacyLeon.Modules
                 if (associateImages)
                 {
                     ApplyOptionalImageAssociations(uiOwner, eval.ExecutablePath, logger);
-                }
-                if (launchAfterInstall && !string.IsNullOrEmpty(eval.ExecutablePath))
-                {
-                    try { Process.Start(eval.ExecutablePath); } catch { }
                 }
                 return PackageStatus.AlreadyInstalled;
             }
@@ -213,10 +208,6 @@ namespace LegacyLeon.Modules
                 if (associateImages)
                 {
                     ApplyOptionalImageAssociations(uiOwner, postExe, logger);
-                }
-                if (launchAfterInstall)
-                {
-                    try { Process.Start(postExe); } catch { }
                 }
                 return PackageStatus.InstallationSucceeded;
             }

@@ -49,9 +49,11 @@ LegacyLeon bu süreci üç temel mühendislik kısıtıyla tek bir taşınabilir
 
 ## Temel Yetenekler
 
-- **Kök Sertifika ve TLS 1.2 Onarımı (`CertManager`):** Doğrulanmış gömülü kök sertifikaları (**ISRG Root X1** `CABD2A79...`, **DigiCert Global Root G2** `DF3C24F9...`, **Sectigo USERTrust RSA** `2B8F1B57...`) `LocalMachine\Root` deposuna aktarır, yerel olarak sağlandıysa `rootsupd.exe` paketini çalıştırır, `SCHANNEL` TLS 1.1/1.2 ile `.NET` `SchUseStrongCrypto` anahtarlarını yapılandırır ve TLS 1.2 ile POSReady 2009 (yalnızca 32-bit XP SP3) için canlı `[ETKİN]` / `[PASİF]` kayıt defteri durumunu gösterir.
-- **XML-Manifest Tabanlı Paket Orkestrasyonu (`PackageCatalog`, `PackageInstaller`):** `tools/packages/Packages.xml` içindeki 14 kayıtlı manifest; hedef OS/SP, mimari, dil, sessiz kurulum argümanları, beklenen çıkış kodları (`3010` yeniden başlatma gerekli, `2359302` zaten kurulu), `SHA-256` ve imza politikasını tanımlar. Kurulumlar onay penceresi ve yapılandırılmış aktivite günlüğü ile yürütülür.
-- **Tarayıcı, Çalışma Zamanı ve Yardımcı Araç Kurulumu (`BrowserInstaller`, `RuntimeOrchestrator`, `ArchiveUtilityManager`, `MediaRuntimeManager`, `ImageViewerManager`, `FileSystemManager`, `SystemUpdateManager`):** Donanıma göre tarayıcı önerisi ve **Supermium**, **Mypal 68**, **Legacy Update** çevrimdışı başlatıcıları; VC++ 2005-2019 (XP destekli son sürümler), DirectX 9.0c (Haziran 2010), `.NET 3.5 SP1` ve `4.0`, **7-Zip** (`x86`/`x64`, isteğe bağlı dosya ilişkilendirme), **LAV Filters** (XP SP3 için `0.70.2` zorunlu, `0.71.0+` engelli), **OpenAL 1.1**, **XNA Framework 4.0** (`xnafx40_redist.msi`), **IrfanView** (kullanıcı tarafından sağlanan, geri alınabilir ilişkilendirme), XP MUI kontrollü **exFAT (`KB955704`)**, sayısal `srv.sys` sürüm doğrulamalı **MS17-010 (`KB4012598`)** ve **Windows Installer 4.5 (`KB942288`)**.
+- **Kök Sertifika, `.sst` İçe Aktarma ve TLS 1.2 Onarımı (`CertManager`):** Doğrulanmış gömülü kök sertifikaları (**ISRG Root X1** `CABD2A79...`, **DigiCert Global Root G2** `DF3C24F9...`, **Sectigo USERTrust RSA** `2B8F1B57...`) `LocalMachine\Root` deposuna aktarır, yerel olarak sağlandıysa `rootsupd.exe` paketini çalıştırır, `.NET 4.0` `X509Certificate2Collection.Import()` ile çevrimdışı `.sst` sertifika depolarını (`WindowsRoot.sst` / `WindowsIntermediate.sst`) mevcut thumbprint yedeği ve yalnızca yeni eklenenleri geri alma desteğiyle içe aktarır, `SCHANNEL` TLS 1.1/1.2 ile `.NET` `SchUseStrongCrypto` anahtarlarını yapılandırır ve TLS 1.2 ile POSReady 2009 (yalnızca 32-bit XP SP3) için canlı `[ETKİN]` / `[PASİF]` kayıt defteri durumunu gösterir.
+- **CMOS Saat Kayması Kontrolü ve SNTP Senkronizasyonu (`SystemTimeManager`):** Biten CMOS pili sonrası sık görülen tarih kaymalarını tespit edip uyarır ve sıfır harici bağımlılıkla saf UDP:123 SNTP (RFC 4330) sapma kontrolü yapar. `SetSystemTime` üzerinden sistem saatini güncelleme yalnızca açık yönetici onayıyla çalışır ve eski/yeni UTC zaman damgaları ile farkı günlüğe yazar.
+- **XML-Manifest Paket Orkestrasyonu ve SHA-256 Yardımcısı (`PackageCatalog`, `PackageInstaller`):** `tools/packages/Packages.xml` içindeki 14 kayıtlı manifest; hedef OS/SP, mimari, dil, sessiz kurulum argümanları, beklenen çıkış kodları (`3010` yeniden başlatma gerekli, `2359302` zaten kurulu), `SHA-256` ve imza politikasını tanımlar. `[YENİLE]` yeniden tarama butonu ve dosya boyutu, `SHA256Managed` özeti, Authenticode imzacısı ile PE mimarisini gösteren uygulama içi SHA-256 onay penceresi içerir; `Packages.xml` yalnızca açık onayla ve `Packages.xml.bak` + `tools/backups/` yedeği alınarak güncellenir.
+- **Sistem Raporu Dışa Aktarma ve Kompakt Konsol (`SystemReportExporter`, `MainForm`):** OS, çalışma zamanı, sertifika, saat, ağ, DNS ve paket durumlarını `.md` veya `.txt` dosyasına (veya panoya) aktarır. Maskeleme varsayılan olarak açıktır (bilgisayar adı, kullanıcı adı, kullanıcı profili yolları ve genel olmayan IPv4 adresleri gizlenir). Alt aktivite günlüğü `800x600` ekranlarda daraltılıp genişletilebilir, `.log`/`.txt` olarak kaydedilebilir ve `AeroProgressBar` üzerinde gerçek aşama metnini gösterir.
+- **Tarayıcı, Çalışma Zamanı ve Yardımcı Araç Kurulumu (`BrowserInstaller`, `RuntimeOrchestrator`, `ArchiveUtilityManager`, `MediaRuntimeManager`, `ImageViewerManager`, `FileSystemManager`, `SystemUpdateManager`):** Donanıma göre tarayıcı önerisi ve **Supermium**, **Mypal 68**, **Legacy Update** çevrimdışı başlatıcıları; VC++ 2005-2019 (XP destekli son sürümler), DirectX 9.0c (Haziran 2010), `.NET 3.5 SP1` ve `4.0`, **7-Zip** (`x86`/`x64`, isteğe bağlı dosya ilişkilendirme ve etkileşimli kurulum seçeneği), **LAV Filters** (XP SP3 için `0.70.2` zorunlu, `0.71.0+` engelli), **OpenAL 1.1**, **XNA Framework 4.0** (`xnafx40_redist.msi`), **IrfanView** (kullanıcı tarafından sağlanan, geri alınabilir ilişkilendirme), XP MUI kontrollü **exFAT (`KB955704`)**, sayısal `srv.sys` sürüm doğrulamalı **MS17-010 (`KB4012598`)** ve **Windows Installer 4.5 (`KB942288`)**.
 - **Donanım, Çekirdek ve Ses Uyumluluğu (`KernelTweaks`, `DisplayTweaks`, `ThemeManager`, `GameAudioCompatManager`):** SATA AHCI kayıt defteri hazırlığı ve INF/SYS PE mimari doğrulaması, 32-bit `PAE` (`boot.ini`/BCD) ve `PatchPAE2` başlatıcısı (x64 sistemlerde engelli), yalnızca Vista SP2 x64 için Extended Kernel başlatıcısı, eski servis ayarları (`cisvc`, `ERSvc`, `MenuShowDelay`), `SystemParametersInfo` üzerinden XML yedekli `ClearType` ve font yumuşatma, `uxtheme.dll` yamalamadan XP `.theme`/`.msstyles` içe aktarma, çekirdek sistem fontlarını koruyan isteğe bağlı `.ttf`/`.otf` font yükleyici ve PE eşleştirmeli / geri alınabilir oyun bazlı **DSOAL** + OpenAL Soft 3D ses kurulumu (`System32`/`SysWOW64` yazımı kesin olarak engelli).
 - **Ağ ve DNS Tanılama (`NetworkDiagnostics`, `DnsManager`):** XP/Vista uyumlu bağdaştırıcı, sürücü ve kablosuz servis (`WZCSVC`/`Wlansvc`) incelemesi; ayrıca `WMI` `Win32_NetworkAdapterConfiguration.SetDNSServerSearchOrder` kullanarak IP adresi, alt ağ maskesi, ağ geçidi ve IP DHCP durumuna dokunmadan bağdaştırıcı bazlı IPv4 DNS yönetimi (XML yedekleme ve geri yükleme destekli).
 
@@ -102,7 +104,7 @@ LegacyLeon/
 ├── docs/                         # Ekran görüntüleri, uyumluluk matrisi, çevrimdışı rehber
 ├── LegacyLeon/
 │   ├── Controls/                 # AeroButton, AeroCard, AeroProgressBar, AeroTabStrip
-│   ├── Modules/                  # 17 arka plan modülü (Cert, Package, DNS, Kernel, Audio, Display)
+│   ├── Modules/                  # 19 arka plan modülü (Cert, Time, Report, Package, DNS, Kernel, Audio, Display)
 │   ├── Theme/AeroTheme.cs        # Renk paleti, GDI+ yardımcıları, XP font fallback önbelleği
 │   ├── tools/
 │   │   ├── packages/Packages.xml # 14 kayıtlı merkezi çevrimdışı paket manifesti
@@ -110,22 +112,23 @@ LegacyLeon/
 │   ├── App.config                # CLR v4 + legacy aktivasyon politikası
 │   ├── app.manifest              # requireAdministrator manifesti
 │   ├── LegacyLeon.csproj         # .NET 4.0, Subsystem 5.01, PackageReference tanımı
-│   └── MainForm.cs               # 5 sekmeli arayüz, esnek yerleşim, asenkron işlem yöneticisi
+│   ├── MainForm.cs               # Ana pencere, araç çubuğu, asenkron yönetici, daraltılabilir log
+│   └── MainForm.Tab1..5.cs       # 5 kurulum sekmesi için modüler partial sınıflar
 ├── LICENSE                       # MIT Lisansı
 └── THIRD_PARTY_NOTICES.md        # Harici bileşen lisansları ve dağıtım kuralları
 ```
 
 ---
 
-## Yol Haritası (`v1.2+`)
+## Yol Haritası (`v1.3+` / `v2.0`)
 
-1. Gömülü Base64 bloklarını yeniden derlemeye gerek kalmadan güncel güven zincirlerini yüklemek için çevrimdışı `.sst` sertifika deposu (`WindowsRoot.sst` / `WindowsIntermediate.sst`) içe aktarma.
-2. Günlük araç çubuğundan tek tıkla sistem ve uyumluluk raporu (OS/SP, RAM, TLS/POSReady durumu, kurulu runtime'lar, ağ bağdaştırıcıları, DNS ayarları) dışa aktarma.
-3. Seçilen yerel kurulum dosyasının SHA-256 özetini hesaplayıp panoya hazır `Packages.xml` parçacığı kopyalayan uygulama içi yardımcı araç.
-4. Fiziksel XP/Vista kurulumlarında çevrimdışı sürücü paketleriyle eşleştirme için PCI donanım kimliği (`VEN_`/`DEV_`) ve sürücü hazırlık denetleyicisi.
+1. İzole laboratuvar makineleri için güvenlik ve triyaj sekmesi (SMBv1, AutoRun, Remote Registry, başlangıç kalıcılık kayıtları ve beklenmeyen Root CA denetimi için salt okunur özet ve geri alınabilir anahtarlar).
+2. Kayıt defteri, DNS, ClearType, `.sst` içe aktarımları ve `Packages.xml` yedeklerini tek yerde yöneten merkezi `BackupManager` görünümü.
+3. Fiziksel XP/Vista kurulumlarında çevrimdışı sürücü paketleriyle eşleştirme için PCI donanım kimliği (`VEN_`/`DEV_`) ve sürücü hazırlık denetleyicisi.
+4. SSD 4K bölüm hizalama kontrolü ve güvenli eski depolama rehberi.
 5. VM ve laboratuvar otomasyonu için mevcut `PackageInstaller` doğrulama zincirini kullanan katılımsız CLI profil çalıştırıcısı.
-6. CMOS pili bitmiş makinelerde TLS/Authenticode doğrulama hatalarını önceden yakalamak için sistem saati sapma kontrolü.
-7. `GameAudioCompatManager`'daki PE başlık doğrulaması ve geri alma desenini kullanan oyun bazlı DirectDraw / Glide wrapper (`dgVoodoo2` / `DDrawCompat` benzeri) desteği.
+6. `GameAudioCompatManager`'daki PE başlık doğrulaması ve geri alma desenini kullanan oyun bazlı DirectDraw / Glide wrapper (`dgVoodoo2` / `DDrawCompat` benzeri) desteği.
+7. Temiz Windows XP SP3 (`x86`/`x64`) ve Windows Vista SP2 (`x86`/`x64`) sanal makineleri üzerinde doğrulama matrisi.
 
 ---
 

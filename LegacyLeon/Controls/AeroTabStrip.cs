@@ -19,13 +19,11 @@ namespace LegacyLeon.Controls
         public class TabItem
         {
             public string Title { get; set; }
-            public string Subtitle { get; set; }
             public Rectangle Bounds { get; set; }
 
-            public TabItem(string title, string subtitle = "")
+            public TabItem(string title)
             {
                 Title = title;
-                Subtitle = subtitle;
             }
         }
 
@@ -69,9 +67,9 @@ namespace LegacyLeon.Controls
             }
         }
 
-        public void AddTab(string title, string subtitle = "")
+        public void AddTab(string title)
         {
-            _tabs.Add(new TabItem(title, subtitle));
+            _tabs.Add(new TabItem(title));
             RecalculateLayout();
             Invalidate();
         }

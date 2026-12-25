@@ -68,6 +68,8 @@
     <Compile Include="Modules\PackageInstaller.cs" />
     <Compile Include="Modules\FileSystemManager.cs" />
     <Compile Include="Modules\SystemUpdateManager.cs" />
+    <Compile Include="Modules\SystemTimeManager.cs" />
+    <Compile Include="Modules\SystemReportExporter.cs" />
     <Compile Include="Modules\NetworkDiagnostics.cs" />
     <Compile Include="Modules\DnsManager.cs" />
     <Compile Include="Modules\ArchiveUtilityManager.cs" />
@@ -82,6 +84,21 @@
     <Compile Include="Modules\KernelTweaks.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.Tab1.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="MainForm.Tab2.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="MainForm.Tab3.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="MainForm.Tab4.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="MainForm.Tab5.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
     <Compile Include="MainForm.Designer.cs">
       <DependentUpon>MainForm.cs</DependentUpon>

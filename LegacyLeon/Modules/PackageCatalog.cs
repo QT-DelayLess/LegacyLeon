@@ -58,7 +58,6 @@ namespace LegacyLeon.Modules
         public string Sha256 { get; set; }
         public bool SignatureRequired { get; set; }
         public string LicenseInfo { get; set; }
-        public string DetectionStrategy { get; set; }
 
         public PackageManifestEntry()
         {
@@ -162,6 +161,103 @@ namespace LegacyLeon.Modules
             }
         }
 
+        /// <summary>
+        /// Safely updates a package's SHA256 attribute inside tools\packages\Packages.xml
+        /// after creating both Packages.xml.bak and a timestamped backup under tools\backups\.
+        /// </summary>
+        public static bool UpdatePackageSha256WithBackup(string packageId, string sha256Hex, Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            if (string.IsNullOrEmpty(packageId))
+            {
+                logger("[HATA] Geçersiz paket kimliği.", LogLevel.Error);
+                return false;
+            }
+
+            string cleanHash = (sha256Hex ?? string.Empty).Trim().ToUpperInvariant();
+            if (cleanHash.Length != 64 || !IsHexString(cleanHash))
+            {
+                logger("[HATA] SHA-256 değeri 64 karakterli geçerli bir onaltılık (hex) özet olmalıdır.", LogLevel.Error);
+                return false;
+            }
+
+            string xmlPath = ManifestFilePath;
+            if (!File.Exists(xmlPath))
+            {
+                logger($"[HATA] Manifest dosyası bulunamadı: '{xmlPath}'.", LogLevel.Error);
+                return false;
+            }
+
+            try
+            {
+                string directBak = xmlPath + ".bak";
+                File.Copy(xmlPath, directBak, true);
+
+                Directory.CreateDirectory(ProcessRunner.BackupsDirectory);
+                string archiveBak = Path.Combine(
+                    ProcessRunner.BackupsDirectory,
+                    $"Packages.xml.bak_{DateTime.Now:yyyyMMdd_HHmmss}");
+                File.Copy(xmlPath, archiveBak, true);
+
+                var doc = new XmlDocument { PreserveWhitespace = true };
+                doc.Load(xmlPath);
+
+                XmlNodeList nodes = doc.SelectNodes("//Packages/Package");
+                XmlNode matched = null;
+                if (nodes != null)
+                {
+                    foreach (XmlNode n in nodes)
+                    {
+                        if (n.Attributes != null &&
+                            n.Attributes["Id"] != null &&
+                            string.Equals(n.Attributes["Id"].Value.Trim(), packageId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        {
+                            matched = n;
+                            break;
+                        }
+                    }
+                }
+
+                if (matched == null || matched.Attributes == null)
+                {
+                    logger($"[HATA] Packages.xml içerisinde '{packageId}' kimlikli paket bulunamadı.", LogLevel.Error);
+                    return false;
+                }
+
+                XmlAttribute hashAttr = matched.Attributes["SHA256"];
+                if (hashAttr == null)
+                {
+                    hashAttr = doc.CreateAttribute("SHA256");
+                    matched.Attributes.Append(hashAttr);
+                }
+                hashAttr.Value = cleanHash;
+
+                doc.Save(xmlPath);
+                ReloadCatalog();
+
+                logger($"[YEDEK] Manifest yedeklendi: '{directBak}' ve '{archiveBak}'.", LogLevel.Info);
+                logger($"[BAŞARILI] '{packageId}' için SHA-256 özeti Packages.xml dosyasına yazıldı: {cleanHash}", LogLevel.Success);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] Packages.xml güncellenemedi: {ex.Message}", LogLevel.Error);
+                return false;
+            }
+        }
+
+        private static bool IsHexString(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                bool ok = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
+                if (!ok) return false;
+            }
+            return true;
+        }
+
         private static PackageManifestEntry ParseXmlNode(XmlNode node)
         {
             var entry = new PackageManifestEntry
@@ -185,8 +281,7 @@ namespace LegacyLeon.Modules
                 OfficialSourceUrl = GetAttr(node, "OfficialSourceUrl", string.Empty),
                 Sha256 = GetAttr(node, "SHA256", string.Empty),
                 SignatureRequired = GetBoolAttr(node, "SignatureRequired", false),
-                LicenseInfo = GetAttr(node, "LicenseInfo", string.Empty),
-                DetectionStrategy = GetAttr(node, "DetectionStrategy", string.Empty)
+                LicenseInfo = GetAttr(node, "LicenseInfo", string.Empty)
             };
 
             if (string.IsNullOrEmpty(entry.RelativePath) && !string.IsNullOrEmpty(entry.FileName))
