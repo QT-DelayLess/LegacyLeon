@@ -1,5 +1,7 @@
 # LegacyLeon
 
+**[English](README.md) | [Türkçe](README_TR.md)**
+
 An all-in-one, offline-first provisioning, TLS/root-certificate recovery, and runtime orchestration suite for **Windows XP SP3 (32/64-bit)** and **Windows Vista SP2 (32/64-bit)** built with C#, Windows Forms, and native GDI+ with zero third-party runtime dependencies.
 
 [![Build LegacyLeon](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml/badge.svg)](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml)
