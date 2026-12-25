@@ -1,0 +1,63 @@
+# Visual Studio & IDE state
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vsidx
+DocumentLayout*.json
+
+# Build outputs & packaging
+bin/
+obj/
+dist/
+*.pdb
+*.cache
+TestResults/
+/packages/
+/LegacyLeon/packages/
+
+# NuGet restore artifacts (keep PackageReference in .csproj)
+project.lock.json
+project.assets.json
+*.nuget.props
+*.nuget.targets
+
+# Local backups generated at runtime
+tools/backups/
+LegacyLeon/tools/backups/
+
+# Offline third-party binaries (never commit proprietary/external installers)
+tools/**/*.exe
+tools/**/*.msi
+tools/**/*.msu
+tools/**/*.dll
+tools/**/*.zip
+tools/**/*.7z
+tools/**/*.iso
+tools/**/*.cab
+tools/**/*.rar
+tools/**/*.sys
+tools/**/*.inf
+tools/**/*.msstyles
+LegacyLeon/tools/**/*.exe
+LegacyLeon/tools/**/*.msi
+LegacyLeon/tools/**/*.msu
+LegacyLeon/tools/**/*.dll
+LegacyLeon/tools/**/*.zip
+LegacyLeon/tools/**/*.7z
+LegacyLeon/tools/**/*.iso
+LegacyLeon/tools/**/*.cab
+LegacyLeon/tools/**/*.rar
+LegacyLeon/tools/**/*.sys
+LegacyLeon/tools/**/*.inf
+LegacyLeon/tools/**/*.msstyles
+
+# Keep manifest and documentation tracked
+!LegacyLeon/tools/packages/Packages.xml
+!LegacyLeon/tools/README.md
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store

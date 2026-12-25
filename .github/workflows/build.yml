@@ -1,0 +1,98 @@
+name: Build LegacyLeon
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore NuGet packages (.NET 4.0 reference assemblies)
+        run: msbuild LegacyLeon/LegacyLeon.csproj /t:Restore /p:Configuration=Release /v:minimal
+
+      - name: Build Release
+        run: msbuild LegacyLeon/LegacyLeon.csproj /t:Rebuild /p:Configuration=Release /p:UseSharedCompilation=false /v:minimal
+
+      - name: Verify .NET 4.0 target, PE Subsystem 5.01, and embedded ISRG Root X1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exePath = 'LegacyLeon/bin/Release/LegacyLeon.exe'
+          if (-not (Test-Path $exePath)) { throw "Build output missing: $exePath" }
+
+          # 1. Verify PE Subsystem Version == 5.01 (Windows XP/Vista)
+          $bytes = [System.IO.File]::ReadAllBytes($exePath)
+          $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3C)
+          $optHeaderOffset = $peOffset + 24
+          $majorSubsys = [System.BitConverter]::ToUInt16($bytes, $optHeaderOffset + 48)
+          $minorSubsys = [System.BitConverter]::ToUInt16($bytes, $optHeaderOffset + 50)
+          $subsys = "$majorSubsys.$('{0:D2}' -f [int]$minorSubsys)"
+          Write-Host "PE Subsystem Version: $subsys"
+          if ($majorSubsys -ne 5 -or $minorSubsys -ne 1) {
+            throw "Expected PE Subsystem 5.01, got $subsys"
+          }
+
+          # 2. Verify TargetFrameworkAttribute & referenced assembly versions
+          $asm = [System.Reflection.Assembly]::LoadFrom((Resolve-Path $exePath).Path)
+          $tf = $asm.GetCustomAttributes([System.Runtime.Versioning.TargetFrameworkAttribute], $false)
+          if ($tf.Length -eq 0 -or $tf[0].FrameworkName -ne '.NETFramework,Version=v4.0') {
+            throw "Expected .NETFramework,Version=v4.0, got $($tf[0].FrameworkName)"
+          }
+          Write-Host "TargetFrameworkAttribute: $($tf[0].FrameworkName)"
+
+          foreach ($ref in $asm.GetReferencedAssemblies()) {
+            Write-Host "Ref: $($ref.Name) $($ref.Version)"
+            if ($ref.Version.Major -gt 4 -or ($ref.Version.Major -eq 4 -and $ref.Version.Minor -gt 0)) {
+              throw "Incompatible reference version: $($ref.FullName)"
+            }
+          }
+
+          # 3. Verify embedded ISRG Root X1 certificate integrity
+          $certType = $asm.GetType('LegacyLeon.Modules.CertManager')
+          $flags = [System.Reflection.BindingFlags]::Static -bor [System.Reflection.BindingFlags]::NonPublic
+          $b64 = [string]$certType.GetField('ISRG_ROOT_X1_B64', $flags).GetRawConstantValue()
+          $certBytes = [Convert]::FromBase64String($b64)
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,$certBytes)
+          Write-Host "ISRG Root X1 Thumbprint: $($cert.Thumbprint) | Issuer: $($cert.Issuer)"
+          if ($cert.Thumbprint -ne 'CABD2A79A1076A31F21D253635CB039D4329A5E8') {
+            throw "Unexpected ISRG Root X1 thumbprint: $($cert.Thumbprint)"
+          }
+          if ([string]::IsNullOrWhiteSpace($cert.Issuer)) {
+            throw "Embedded ISRG Root X1 Issuer is empty!"
+          }
+
+          # 4. Verify App.config startup policy
+          $cfg = [xml](Get-Content 'LegacyLeon/bin/Release/LegacyLeon.exe.config')
+          if ($cfg.configuration.startup.useLegacyV2RuntimeActivationPolicy -ne 'true') {
+            throw "Missing useLegacyV2RuntimeActivationPolicy=true in LegacyLeon.exe.config"
+          }
+
+      - name: Stage portable package
+        shell: pwsh
+        run: |
+          $stage = 'dist/LegacyLeon-Portable'
+          New-Item -ItemType Directory -Force -Path "$stage/tools/packages" | Out-Null
+          Copy-Item 'LegacyLeon/bin/Release/LegacyLeon.exe' "$stage/"
+          Copy-Item 'LegacyLeon/bin/Release/LegacyLeon.exe.config' "$stage/"
+          Copy-Item 'LegacyLeon/tools/README.md' "$stage/tools/"
+          Copy-Item 'LegacyLeon/tools/packages/Packages.xml' "$stage/tools/packages/"
+          Copy-Item 'LICENSE' "$stage/"
+          Copy-Item 'THIRD_PARTY_NOTICES.md' "$stage/"
+          Compress-Archive -Path "$stage/*" -DestinationPath 'dist/LegacyLeon-Portable.zip' -CompressionLevel Optimal
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegacyLeon-Portable
+          path: dist/LegacyLeon-Portable.zip
