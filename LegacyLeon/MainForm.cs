@@ -1259,8 +1259,8 @@ namespace LegacyLeon
             var btnInstallNet35 = new AeroButton
             {
                 Text = ".NET 3.5 SP1 Kur",
-                Location = new Point(cardWidth - 244, 42),
-                Size = new Size(110, 32),
+                Location = new Point(cardWidth - 244, 40),
+                Size = new Size(230, 30),
                 IsPrimary = false,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
@@ -1276,8 +1276,8 @@ namespace LegacyLeon
             var btnInstallNet40 = new AeroButton
             {
                 Text = ".NET 4.0 Full Kur",
-                Location = new Point(cardWidth - 124, 42),
-                Size = new Size(110, 32),
+                Location = new Point(cardWidth - 244, 74),
+                Size = new Size(230, 30),
                 IsPrimary = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };

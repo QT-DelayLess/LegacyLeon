@@ -1,76 +1,134 @@
 # LegacyLeon
 
+An all-in-one, offline-first provisioning, TLS/root-certificate recovery, and runtime orchestration suite for **Windows XP SP3 (32/64-bit)** and **Windows Vista SP2 (32/64-bit)** built with C#, Windows Forms, and native GDI+ with zero third-party runtime dependencies.
+
 [![Build LegacyLeon](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml/badge.svg)](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml)
-![Target](https://img.shields.io/badge/.NET%20Framework-4.0-512BD4)
-![Subsystem](https://img.shields.io/badge/PE%20Subsystem-5.01%20(XP%2FVista)-0ea5e9)
-![License](https://img.shields.io/badge/license-MIT-22c55e)
+![.NET Framework 4.0](https://img.shields.io/badge/.NET%20Framework-4.0-512BD4)
+![PE Subsystem 5.01](https://img.shields.io/badge/PE%20Subsystem-5.01%20(XP%2FVista)-0ea5e9)
+![Zero Runtime Deps](https://img.shields.io/badge/runtime%20deps-0%20third--party-0d9488)
+![MIT License](https://img.shields.io/badge/license-MIT-22c55e)
 
-Offline-first Windows Forms utility for provisioning clean **Windows XP SP3 (x86)** and **Windows Vista SP2 (x86/x64)** installations without third-party runtime dependencies.
-
-> **Security notice:** Windows XP and Windows Vista are end-of-life operating systems. LegacyLeon helps configure compatibility settings and apply historical updates (such as KB955704, KB942288, and KB4012598 / MS17-010), but it does not make unsupported Windows versions safe for general exposure to untrusted networks.
+> **Security notice:** Windows XP and Windows Vista are end-of-life operating systems. LegacyLeon automates compatibility setup and applies specific historical updates (such as KB955704, KB942288, and KB4012598 / MS17-010), but it does not make unsupported Windows installations safe for general use on untrusted networks.
 
 ---
 
-## Features (5 Tabs)
+## Screenshots
 
-| Tab | Capabilities |
+![LegacyLeon First Aid and Network Overview](docs/tab-overview.png)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/tab-browsers-runtimes.png" alt="LegacyLeon Libraries and Multimedia tab" width="100%" /><br />
+      <sub><strong>Tab 3: Libraries &amp; Multimedia</strong> (runtime detection, .NET chain, 7-Zip catalog status)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/tab-tweaks-audio.png" alt="LegacyLeon Visual Modernization tab" width="100%" /><br />
+      <sub><strong>Tab 5: Visual Modernization</strong> (ClearType API state, XP themes, protected font import)</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Captured on a modern Windows host for layout verification, so OS-gated cards intentionally display disabled states and live registry checks report inactive status.</sub>
+
+---
+
+## Why LegacyLeon? / Architecture
+
+Fresh Windows XP SP3 and Vista SP2 installs fail at almost every modern task: expired trust stores block HTTPS, `SCHANNEL` defaults leave TLS 1.2 off, missing runtime chains prevent software from starting, and modern packages rely on tools that no longer target NT 5.1/6.0. Most existing scripts scatter these steps across unverified batch files.
+
+LegacyLeon consolidates provisioning into a single portable WinForms executable structured around three constraints:
+
+- **Zero third-party runtime dependencies:** Custom Frutiger Aero rendering (`AeroTheme`, `AeroCard`, `AeroButton`, `AeroTabStrip`, `AeroProgressBar`) uses only `System.Drawing` / GDI+ with double buffering, `GraphicsState` clipping cleanup, zero-dimension guards, and cached `Segoe UI` -> `Tahoma` / `Consolas` -> `Courier New` font fallback for clean XP systems.
+- **Offline-first with strict verification:** No external binary is downloaded or executed silently. Every catalog-managed package in `tools/packages/Packages.xml` is checked by `PackageInstaller.ValidatePackage()` against OS, Service Pack, CPU architecture, language, minimum file size, PE machine header, `SHA256Managed` digest (empty hashes are always rejected), and Win32 `WinVerifyTrust` Authenticode signatures when `SignatureRequired="true"`.
+- **Dual-layer OS gating and backups:** Operating system, Service Pack, architecture, and Administrator checks run both when enabling UI buttons and inside each backend module. Registry and file mutations write timestamped backups to `tools/backups/` (or game-local `_LegacyLeon_DSOAL_Backup/`) before touching system state.
+
+---
+
+## Core Capabilities
+
+- **Root Certificate & TLS 1.2 Recovery (`CertManager`):** Imports embedded, verified root certificates (**ISRG Root X1** `CABD2A79...`, **DigiCert Global Root G2** `DF3C24F9...`, **Sectigo USERTrust RSA** `2B8F1B57...`) into `LocalMachine\Root`, runs `rootsupd.exe` if supplied, configures `SCHANNEL` TLS 1.1/1.2 plus `.NET` `SchUseStrongCrypto`, and displays live `[ETKİN]` / `[PASİF]` status for TLS 1.2 and POSReady 2009 (restricted to 32-bit XP SP3).
+- **XML-Manifest Package Orchestration (`PackageCatalog`, `PackageInstaller`):** 14-entry `tools/packages/Packages.xml` manifest declaring target OS/SP, architecture, language, silent arguments, expected exit codes (`3010` reboot-required, `2359302` already-installed), `SHA-256`, and signature policy, paired with confirmation dialogs and structured activity logging.
+- **Browser, Runtime & Utility Provisioning (`BrowserInstaller`, `RuntimeOrchestrator`, `ArchiveUtilityManager`, `MediaRuntimeManager`, `ImageViewerManager`, `FileSystemManager`, `SystemUpdateManager`):** Hardware-aware recommendation and offline launchers for **Supermium**, **Mypal 68**, and **Legacy Update**; VC++ 2005-2019 (last XP-supported builds), DirectX 9.0c (June 2010), `.NET 3.5 SP1` and `4.0`, **7-Zip** (`x86`/`x64`, opt-in associations), **LAV Filters** (enforces `0.70.2` on XP SP3 and blocks `0.71.0+`), **OpenAL 1.1**, **XNA Framework 4.0** (`xnafx40_redist.msi`), **IrfanView** (user-supplied, reversible associations), **exFAT (`KB955704`)** with XP MUI checks, **MS17-010 (`KB4012598`)** with numeric `srv.sys` verification, and **Windows Installer 4.5 (`KB942288`)**.
+- **Hardware, Kernel & Audio Compatibility (`KernelTweaks`, `DisplayTweaks`, `ThemeManager`, `GameAudioCompatManager`):** SATA AHCI registry preparation and INF/SYS PE architecture validation, 32-bit PAE (`boot.ini`/BCD) and `PatchPAE2` launcher (blocked on x64), Vista SP2 x64 Extended Kernel launcher (strictly Vista SP2 x64), legacy service tweaks (`cisvc`, `ERSvc`, `MenuShowDelay`), ClearType and font smoothing via `SystemParametersInfo` with XML backup/restore, XP `.theme`/`.msstyles` import without patching `uxtheme.dll`, optional `.ttf`/`.otf` font import protecting core system fonts, and per-game **DSOAL** + OpenAL Soft 3D audio deployment with PE header matching and rollback (hard-blocked from `System32`/`SysWOW64`).
+- **Network & DNS Diagnostics (`NetworkDiagnostics`, `DnsManager`):** XP/Vista-compatible adapter, driver, and wireless service inspection (`WZCSVC`/`Wlansvc`), plus adapter-specific IPv4 DNS management via WMI `Win32_NetworkAdapterConfiguration.SetDNSServerSearchOrder` with XML backup and restore without altering IP, subnet mask, gateway, or IP DHCP state.
+
+---
+
+## Compatibility & Engineering Constraints
+
+| Constraint | Value / Implementation |
 | :--- | :--- |
-| **1. First Aid & Network** | Embedded Root CA import (ISRG Root X1, DigiCert Global Root G2, USERTrust RSA), `rootsupd.exe` runner, SCHANNEL TLS 1.1/1.2 + `.NET StrongCrypto` with live status, POSReady 2009 registry key (XP SP3 x86 only) with live status, Legacy Update launcher, exFAT (`KB955704`) with MUI checks, MS17-010 (`KB4012598`) with numeric `srv.sys` verification, Windows Installer 4.5 (`KB942288`), WPA2 / adapter diagnostics (`WZCSVC`/`Wlansvc` + WMI), and IPv4 DNS profile manager with XML backup/restore. |
-| **2. Modern Browsers** | OS/RAM/architecture-aware recommendation plus offline launchers and release links for Supermium and Mypal 68. |
-| **3. Libraries & Multimedia** | Async runtime scanner, DirectX 9.0c (June 2010), VC++ AIO/individual installers, `.NET 3.5 SP1` & `4.0` chain, 7-Zip (`x86`/`x64`, opt-in associations), LAV Filters (enforces `0.70.2` on XP SP3), OpenAL 1.1, XNA Framework 4.0 (`xnafx40_redist.msi`), IrfanView (user-supplied, reversible associations), and per-game DSOAL + OpenAL Soft deployment/rollback (PE-checked, never touches `System32`/`SysWOW64`). |
-| **4. Hardware & Extended Kernel** | Registry-backed SATA AHCI prep and INF/SYS validation, 32-bit PAE (`boot.ini`/BCD) and `PatchPAE2` launcher (blocked on x64), Vista Extended Kernel launcher (strictly Vista SP2 x64 only), and legacy service tweaks (`cisvc`, `ERSvc`, `MenuShowDelay`). |
-| **5. Visual Modernization** | ClearType & standard font smoothing via `SystemParametersInfo` with XML backup/restore, Windows XP `.theme`/`.msstyles` importer (no `uxtheme.dll` patching), and optional `.ttf`/`.otf` font importer with core system font protection. |
-
-All rendering uses native `System.Drawing` / GDI+ with double buffering and automatic `Segoe UI → Tahoma` / `Consolas → Courier New` font fallback for Windows XP.
-
----
-
-## Offline-First & Package Validation Model
-
-LegacyLeon does not bundle proprietary Microsoft updates, third-party installers, or unofficial themes, and it does not download and execute binaries automatically.
-
-1. Place official offline installers under `tools/` following [`LegacyLeon/tools/README.md`](LegacyLeon/tools/README.md).
-2. For catalog-managed packages, compute each installer's SHA-256 hash and fill in the `SHA256` attribute in [`LegacyLeon/tools/packages/Packages.xml`](LegacyLeon/tools/packages/Packages.xml).
-3. Before launching a catalog package, `PackageInstaller.ValidatePackage()` checks OS, Service Pack, CPU architecture, language, minimum file size, PE header architecture, SHA-256 (`SHA256Managed`), and Authenticode signature (`WinVerifyTrust`, when `SignatureRequired="true"`). Empty hashes are never treated as valid.
-
----
-
-## Compatibility Baseline
-
-- **Target runtime:** `.NET Framework 4.0` (`Client Profile` or `Full`), compiled strictly against `Microsoft.NETFramework.ReferenceAssemblies.net40` (`1.0.3`, build-time only).
-- **PE settings:** `AnyCPU`, `SubsystemVersion = 5.01`, `HighEntropyVA = false`, `useLegacyV2RuntimeActivationPolicy="true"`.
-- **Elevation:** Embedded `app.manifest` requests Administrator privileges (`requireAdministrator`).
-- **Low-resolution UI:** Verified across `800×600`, `1024×768`, `1280×720`, and `1366×768`.
+| **Target OS** | Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`) |
+| **Runtime Target** | `.NET Framework 4.0` (`Client Profile` or `Full`), zero `.NET 4.5+` APIs (`Task.Run`, `HttpClient` not used) |
+| **PE Configuration** | `AnyCPU`, `SubsystemVersion = 5.01`, `HighEntropyVA = false`, `useLegacyV2RuntimeActivationPolicy="true"` |
+| **Privilege Model** | Embedded `app.manifest` (`requireAdministrator`) plus per-module admin checks |
+| **Concurrency** | `ThreadPool` async scanning and serialized background execution (`_isBusy` lock, `BeginInvoke` marshaling, `FormClosing` guard) |
+| **Process Safety** | Async stdout/stderr streaming with timeout in `ProcessRunner.ExecuteSystemCommand`, safe `WaitForExit` handling, quoted paths |
+| **Display & DPI** | Double-buffered GDI+ rendering (`GraphicsState` save/restore), tested across `800x600`, `1024x768`, `1280x720`, and `1366x768` |
 
 See [`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) for the per-feature OS matrix.
 
 ---
 
-## Building from Source
+## Build & Usage
 
-Requires Visual Studio / MSBuild with NuGet restore support (no pre-installed `.NET 4.0` targeting pack needed):
+Building requires Visual Studio or MSBuild with NuGet restore support. Build-time `.NET 4.0` reference assemblies are resolved via `Microsoft.NETFramework.ReferenceAssemblies.net40` (`1.0.3`, `PrivateAssets="all"`), so no pre-installed `.NET 4.0` targeting pack is required:
 
 ```powershell
 msbuild LegacyLeon/LegacyLeon.csproj /t:Restore /p:Configuration=Release
 msbuild LegacyLeon/LegacyLeon.csproj /t:Rebuild /p:Configuration=Release /p:UseSharedCompilation=false
 ```
 
-Output is written to `LegacyLeon/bin/Release/LegacyLeon.exe` along with `LegacyLeon.exe.config` and `tools/`.
+Build outputs are placed in `LegacyLeon/bin/Release/` (`LegacyLeon.exe`, `LegacyLeon.exe.config`, and `tools/`).
+
+To prepare an offline `tools/` directory:
+
+1. Place official vendor installers in the matching subfolders listed in [`LegacyLeon/tools/README.md`](LegacyLeon/tools/README.md).
+2. Compute each file's SHA-256 hash (`Get-FileHash <file> -Algorithm SHA256` or `CertUtil -hashfile <file> SHA256`) and populate the `SHA256` attribute in [`LegacyLeon/tools/packages/Packages.xml`](LegacyLeon/tools/packages/Packages.xml).
+3. Copy the folder to target XP/Vista media and run `LegacyLeon.exe` as Administrator.
+
+See [`docs/OFFLINE_PACKAGE_GUIDE.md`](docs/OFFLINE_PACKAGE_GUIDE.md) for full packaging instructions.
 
 ---
 
-## Documentation & Licensing
+## Project Structure
 
-- [`docs/OFFLINE_PACKAGE_GUIDE.md`](docs/OFFLINE_PACKAGE_GUIDE.md) — Preparing the `tools/` folder and SHA-256 digests
-- [`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) — OS and architecture gating rules
-- [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md) — External component reference
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — License notices for external software
-- [`LICENSE`](LICENSE) — MIT License (LegacyLeon source code)
+```text
+LegacyLeon/
+├── .github/workflows/build.yml   # Release build, PE 5.01, .NET 4.0, and root-cert CI check
+├── docs/                         # Screenshots, compatibility matrix, offline guide
+├── LegacyLeon/
+│   ├── Controls/                 # AeroButton, AeroCard, AeroProgressBar, AeroTabStrip
+│   ├── Modules/                  # 17 backend modules (Cert, Package, DNS, Kernel, Audio, Display)
+│   ├── Theme/AeroTheme.cs        # Palette, GDI+ helpers, XP font fallback cache
+│   ├── tools/
+│   │   ├── packages/Packages.xml # Central 14-entry offline package manifest
+│   │   └── README.md             # Expected offline directory layout
+│   ├── App.config                # CLR v4 + legacy activation policy
+│   ├── app.manifest              # requireAdministrator manifest
+│   ├── LegacyLeon.csproj         # .NET 4.0, Subsystem 5.01, PackageReference metadata
+│   └── MainForm.cs               # 5-tab UI, responsive layout, async operation coordinator
+├── LICENSE                       # MIT License
+└── THIRD_PARTY_NOTICES.md        # External component licenses and redistribution rules
+```
 
 ---
 
-## v1.2 Roadmap
+## Roadmap (`v1.2+`)
 
-- Optional one-click system compatibility report export (OS, RAM, TLS/POSReady, installed runtimes, adapters) from the log toolbar.
-- Built-in local file picker helper to compute SHA-256 digests and copy ready-to-paste `Packages.xml` entries.
-- End-to-end verification logs on clean Windows XP SP3 x86 and Windows Vista SP2 x86/x64 virtual machines.
+1. Offline `.sst` certificate store import (`WindowsRoot.sst` / `WindowsIntermediate.sst`) to keep legacy trust stores current without recompiling embedded Base64 blocks.
+2. One-click diagnostic report export (OS/SP, RAM, TLS/POSReady state, installed runtimes, network adapters, DNS config) from the log toolbar.
+3. In-app SHA-256 manifest helper that hashes a selected local installer and copies a ready-to-paste `Packages.xml` snippet.
+4. PCI Hardware ID / driver readiness inspector for matching offline driver packs on bare-metal XP/Vista installs.
+5. Unattended CLI profile runner for scripted VM and lab provisioning using the existing `PackageInstaller` validation chain.
+6. System clock-skew pre-check before TLS/Authenticode verification (common issue on machines with depleted CMOS batteries).
+7. Per-game DirectDraw / Glide wrapper deployment (`dgVoodoo2` / `DDrawCompat` style) reusing `GameAudioCompatManager`'s PE header verification and rollback pattern.
+
+---
+
+## Third-Party Notices & License
+
+External installers, updates, and runtimes referenced by LegacyLeon are governed by their respective vendor licenses and are not redistributed in this repository. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md).
+
+LegacyLeon's own source code is released under the [MIT License](LICENSE).
