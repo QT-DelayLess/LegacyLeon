@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows.Forms;
 using System.Xml;
@@ -9,6 +10,25 @@ using Microsoft.Win32;
 
 namespace LegacyLeon.Modules
 {
+    public enum Tls12SupportState
+    {
+        Passive = 0,
+        PartialUpdateMissing = 1,
+        Enabled = 2
+    }
+
+    public class Tls12StatusInfo
+    {
+        public Tls12SupportState State { get; set; }
+        public bool IsRegistryConfigured { get; set; }
+        public bool HasOsTls12Update { get; set; }
+        public bool IsKb4019276Required { get; set; }
+        public string SchannelDllVersion { get; set; }
+        public string UpdateDetail { get; set; }
+        public string StatusBadge { get; set; }
+        public string DetailSummary { get; set; }
+    }
+
     /// <summary>
     /// Manages modern Root Certificate Authorities, SCHANNEL TLS 1.2/1.1 activation,
     /// and Windows Update restoration (POSReady 2009 & Legacy Update).
@@ -329,7 +349,7 @@ namespace LegacyLeon.Modules
                     }
                 }
 
-                logger("[BAŞARILI] SCHANNEL TLS 1.2 / TLS 1.1 protokol anahtarları etkinleştirildi.", LogLevel.Success);
+                logger("[KAYIT DEFTERİ] SCHANNEL TLS 1.2 / TLS 1.1 protokol anahtarları yazıldı.", LogLevel.Info);
 
                 // Configure .NET Framework Strong Cryptography and SystemDefaultTlsVersions
                 logger("[TLS] .NET Framework SchUseStrongCrypto ve SystemDefaultTlsVersions anahtarları yazılıyor...", LogLevel.Info);
@@ -370,6 +390,21 @@ namespace LegacyLeon.Modules
                 }
 
                 logger("[BAŞARILI] .NET StrongCrypto anahtarları yapılandırıldı.", LogLevel.Success);
+
+                Tls12StatusInfo postStatus = EvaluateTls12Status();
+                if (postStatus.State == Tls12SupportState.Enabled)
+                {
+                    logger($"[BAŞARILI] TLS 1.2 etkinleştirildi ({postStatus.UpdateDetail}, schannel.dll: {postStatus.SchannelDllVersion ?? "N/A"}).", LogLevel.Success);
+                }
+                else if (postStatus.State == Tls12SupportState.PartialUpdateMissing)
+                {
+                    logger($"[UYARI] SCHANNEL kayıt defteri anahtarları yazıldı; ancak gerçek TLS 1.2 desteği için KB4019276 (XP'de POSReady 2009 sürümü) gereklidir (schannel.dll: {postStatus.SchannelDllVersion ?? "N/A"}).", LogLevel.Warning);
+                }
+                else
+                {
+                    logger($"[UYARI] TLS 1.2 yapılandırması doğrulanamadı (schannel.dll: {postStatus.SchannelDllVersion ?? "N/A"}).", LogLevel.Warning);
+                }
+
                 return allOk;
             }
             catch (Exception ex)
@@ -380,10 +415,14 @@ namespace LegacyLeon.Modules
         }
 
         /// <summary>
-        /// Checks if TLS 1.2 is enabled in SCHANNEL client registry.
+        /// Evaluates honest TLS 1.2 readiness by combining SCHANNEL registry configuration
+        /// with OS-level TLS 1.2 support (KB4019276 / schannel.dll on XP POSReady 2009 and Vista SP2).
         /// </summary>
-        public static bool IsTLS12Configured()
+        public static Tls12StatusInfo EvaluateTls12Status()
         {
+            var info = new Tls12StatusInfo();
+
+            // 1. Check SCHANNEL Client registry state
             try
             {
                 using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\TLS 1.2\Client"))
@@ -391,12 +430,217 @@ namespace LegacyLeon.Modules
                     if (key != null)
                     {
                         object enabled = key.GetValue("Enabled");
-                        return enabled is int && (int)enabled == 1;
+                        object disabledByDefault = key.GetValue("DisabledByDefault");
+                        bool isEnabled = enabled is int && (int)enabled == 1;
+                        bool isDisabledByDefault = disabledByDefault is int && (int)disabledByDefault == 1;
+                        info.IsRegistryConfigured = isEnabled && !isDisabledByDefault;
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Inspect schannel.dll version numerically
+            FileVersionInfo schannelFvi = null;
+            try
+            {
+                string sysDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
+                if (!string.IsNullOrEmpty(sysDir))
+                {
+                    string schannelPath = Path.Combine(sysDir, "schannel.dll");
+                    if (File.Exists(schannelPath))
+                    {
+                        schannelFvi = FileVersionInfo.GetVersionInfo(schannelPath);
+                        info.SchannelDllVersion =
+                            $"{schannelFvi.FileMajorPart}.{schannelFvi.FileMinorPart}.{schannelFvi.FileBuildPart}.{schannelFvi.FilePrivatePart}";
+                    }
+                }
+            }
+            catch { }
+
+            // 3. Check OS-level TLS 1.2 support / KB4019276
+            var specs = BrowserInstaller.InspectSystem();
+            if (specs.OsKind == WindowsOsKind.Windows7 ||
+                specs.OsKind == WindowsOsKind.Windows8 ||
+                specs.OsKind == WindowsOsKind.Windows8_1 ||
+                specs.OsKind == WindowsOsKind.Windows10OrLater)
+            {
+                info.IsKb4019276Required = false;
+                info.HasOsTls12Update = true;
+                info.UpdateDetail = "Yerleşik OS TLS 1.2 desteği (KB4019276 gerekmez)";
+            }
+            else if (specs.OsKind == WindowsOsKind.WindowsXP && !specs.Is64Bit)
+            {
+                info.IsKb4019276Required = true;
+                bool dllPatched = schannelFvi != null &&
+                    CompareVersionParts(
+                        schannelFvi.FileMajorPart, schannelFvi.FileMinorPart, schannelFvi.FileBuildPart, schannelFvi.FilePrivatePart,
+                        5, 1, 2600, 7453) >= 0;
+                bool hotfixFound = IsKb4019276InstalledXp() || IsKb4019276InstalledWmi();
+                info.HasOsTls12Update = dllPatched || hotfixFound;
+                info.UpdateDetail = info.HasOsTls12Update
+                    ? "KB4019276 / POSReady 2009 TLS 1.2 güncellemesi tespit edildi"
+                    : "KB4019276 (XP POSReady 2009 TLS 1.2 güncellemesi) eksik";
+            }
+            else if (specs.OsKind == WindowsOsKind.WindowsXP && specs.Is64Bit)
+            {
+                info.IsKb4019276Required = true;
+                bool hotfixFound = IsKb4019276InstalledXp() || IsKb4019276InstalledWmi();
+                info.HasOsTls12Update = hotfixFound;
+                info.UpdateDetail = hotfixFound
+                    ? "KB4019276 güncellemesi tespit edildi"
+                    : "XP x64 / Server 2003 için KB4019276 tespit edilemedi";
+            }
+            else if (specs.OsKind == WindowsOsKind.WindowsVista)
+            {
+                info.IsKb4019276Required = true;
+                bool dllPatched = false;
+                if (schannelFvi != null && schannelFvi.FileMajorPart == 6 && schannelFvi.FileMinorPart == 0)
+                {
+                    if (schannelFvi.FileBuildPart > 6002)
+                    {
+                        dllPatched = true;
+                    }
+                    else if (schannelFvi.FileBuildPart == 6002)
+                    {
+                        dllPatched = schannelFvi.FilePrivatePart >= 20000
+                            ? schannelFvi.FilePrivatePart >= 24086
+                            : schannelFvi.FilePrivatePart >= 19762;
+                    }
+                }
+                bool cbsFound = IsKb4019276InstalledVistaCbs() || IsKb4019276InstalledWmi();
+                info.HasOsTls12Update = dllPatched || cbsFound;
+                info.UpdateDetail = info.HasOsTls12Update
+                    ? "KB4019276 (Vista SP2 TLS 1.2 güncellemesi) tespit edildi"
+                    : "KB4019276 (Vista SP2 TLS 1.2 güncellemesi) eksik";
+            }
+            else
+            {
+                info.IsKb4019276Required = true;
+                info.HasOsTls12Update = IsKb4019276InstalledWmi();
+                info.UpdateDetail = info.HasOsTls12Update
+                    ? "KB4019276 tespit edildi"
+                    : "OS TLS 1.2 desteği doğrulanamadı";
+            }
+
+            // 4. Determine 3-state honest status
+            if (info.HasOsTls12Update && info.IsRegistryConfigured)
+            {
+                info.State = Tls12SupportState.Enabled;
+                info.StatusBadge = "[ETKİN]";
+                info.DetailSummary =
+                    $"TLS 1.2 Durumu: {info.StatusBadge} (schannel.dll: {info.SchannelDllVersion ?? "N/A"} | {info.UpdateDetail})";
+            }
+            else if (!info.HasOsTls12Update && info.IsRegistryConfigured)
+            {
+                info.State = Tls12SupportState.PartialUpdateMissing;
+                info.StatusBadge = "[KISMİ — KB4019276 GEREKLİ]";
+                info.DetailSummary =
+                    $"TLS 1.2 Durumu: {info.StatusBadge} (schannel.dll: {info.SchannelDllVersion ?? "N/A"})\r\n" +
+                    "SCHANNEL kayıt defteri anahtarları yazıldı; ancak gerçek TLS 1.2 desteği için KB4019276 (XP'de POSReady 2009 sürümü) gereklidir.";
+            }
+            else
+            {
+                info.State = Tls12SupportState.Passive;
+                info.StatusBadge = "[PASİF]";
+                info.DetailSummary =
+                    $"TLS 1.2 Durumu: {info.StatusBadge} (schannel.dll: {info.SchannelDllVersion ?? "N/A"} | {info.UpdateDetail})";
+            }
+
+            return info;
+        }
+
+        private static int CompareVersionParts(
+            int aMaj, int aMin, int aBld, int aPriv,
+            int bMaj, int bMin, int bBld, int bPriv)
+        {
+            if (aMaj != bMaj) return aMaj.CompareTo(bMaj);
+            if (aMin != bMin) return aMin.CompareTo(bMin);
+            if (aBld != bBld) return aBld.CompareTo(bBld);
+            return aPriv.CompareTo(bPriv);
+        }
+
+        private static bool IsKb4019276InstalledXp()
+        {
+            string[] paths =
+            {
+                @"SOFTWARE\Microsoft\Updates\Windows XP\SP4\KB4019276",
+                @"SOFTWARE\Microsoft\Updates\Windows XP\SP3\KB4019276",
+                @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\HotFix\KB4019276"
+            };
+            foreach (string path in paths)
+            {
+                try
+                {
+                    using (var key = Registry.LocalMachine.OpenSubKey(path, false))
+                    {
+                        if (key != null) return true;
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        private static bool IsKb4019276InstalledVistaCbs()
+        {
+            try
+            {
+                using (var pkgs = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages", false))
+                {
+                    if (pkgs == null) return false;
+                    foreach (string name in pkgs.GetSubKeyNames())
+                    {
+                        if (name.IndexOf("KB4019276", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            using (var pkgKey = pkgs.OpenSubKey(name, false))
+                            {
+                                if (pkgKey != null)
+                                {
+                                    object stateObj = pkgKey.GetValue("CurrentState");
+                                    if (stateObj is int)
+                                    {
+                                        int state = (int)stateObj;
+                                        // 0x70 = Installed, 0x50 = InstallPending / Superseded
+                                        if (state == 0x70 || state == 0x50)
+                                            return true;
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
             catch { }
             return false;
+        }
+
+        private static bool IsKb4019276InstalledWmi()
+        {
+            try
+            {
+                using (var searcher = new ManagementObjectSearcher("SELECT HotFixID FROM Win32_QuickFixEngineering WHERE HotFixID = 'KB4019276'"))
+                using (var results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>
+        /// Returns true only when BOTH SCHANNEL TLS 1.2 registry keys and OS-level TLS 1.2 support
+        /// (native on Windows 7+ or KB4019276 on XP POSReady 2009 / Vista SP2) are present.
+        /// </summary>
+        public static bool IsTLS12Configured()
+        {
+            return EvaluateTls12Status().State == Tls12SupportState.Enabled;
         }
 
         /// <summary>

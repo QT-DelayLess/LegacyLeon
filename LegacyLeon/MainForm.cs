@@ -548,7 +548,7 @@ namespace LegacyLeon
             public MediaComponentStatusInfo Xna;
             public IrfanViewStatusInfo Irfan;
             public string DsoalSummary;
-            public bool IsTls12Configured;
+            public Tls12StatusInfo Tls12Status;
             public bool IsPosReadyApplied;
             public ClockStatusInfo ClockStatus;
         }
@@ -580,7 +580,7 @@ namespace LegacyLeon
                         Xna = MediaRuntimeManager.EvaluateXnaFramework40Status(),
                         Irfan = ImageViewerManager.EvaluateIrfanViewStatus(),
                         DsoalSummary = GameAudioCompatManager.GetDsoalAvailabilitySummary(),
-                        IsTls12Configured = CertManager.IsTLS12Configured(),
+                        Tls12Status = CertManager.EvaluateTls12Status(),
                         IsPosReadyApplied = CertManager.IsPosReadyApplied(),
                         ClockStatus = SystemTimeManager.EvaluateClockStatus()
                     };
@@ -679,14 +679,24 @@ namespace LegacyLeon
                     _lblNetDesc.Text = $"{netStatus}\r\nLegacyLeon ve modern C# araçlarının çalışması için gereken temel .NET çalışma zamanlarını 'tools\\dotnetfx35.exe' ve 'tools\\dotNetFx40_Full_x86_x64.exe' üzerinden sessizce dağıtır.";
                 }
 
-                // Tab 1 live TLS 1.2 & POSReady 2009 status
-                if (_lblTlsDesc != null && !_lblTlsDesc.IsDisposed)
+                // Tab 1 live TLS 1.2 (SCHANNEL + KB4019276 / schannel.dll) & POSReady 2009 status
+                if (bundle.Tls12Status != null && _lblTlsDesc != null && !_lblTlsDesc.IsDisposed)
                 {
-                    string tlsBadge = bundle.IsTls12Configured ? "[ETKİN]" : "[PASİF]";
                     _lblTlsDesc.Text =
-                        $"TLS 1.2 Durumu: {tlsBadge}\r\n" +
-                        "Kayıt defteri yedeği alarak SCHANNEL protokol anahtarlarını yapılandırır; Windows ve Internet Explorer üzerinden TLS 1.1 / 1.2 bağlantılarını etkinleştirir. Tüm .NET Framework sürümleri için SchUseStrongCrypto anahtarını aktif eder.";
-                    _lblTlsDesc.ForeColor = bundle.IsTls12Configured ? AeroTheme.SuccessDark : AeroTheme.TextMuted;
+                        $"{bundle.Tls12Status.DetailSummary}\r\n" +
+                        "Kayıt defteri yedeği alarak SCHANNEL TLS 1.1 / 1.2 ve .NET SchUseStrongCrypto anahtarlarını yazar.";
+                    if (bundle.Tls12Status.State == Tls12SupportState.Enabled)
+                    {
+                        _lblTlsDesc.ForeColor = AeroTheme.SuccessDark;
+                    }
+                    else if (bundle.Tls12Status.State == Tls12SupportState.PartialUpdateMissing)
+                    {
+                        _lblTlsDesc.ForeColor = Color.FromArgb(180, 83, 9);
+                    }
+                    else
+                    {
+                        _lblTlsDesc.ForeColor = AeroTheme.TextMuted;
+                    }
                 }
 
                 if (_lblPosDesc != null && !_lblPosDesc.IsDisposed)

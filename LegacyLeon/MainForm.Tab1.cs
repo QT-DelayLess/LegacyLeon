@@ -198,7 +198,7 @@ namespace LegacyLeon
 
             _lblTlsDesc = CreateCardDescriptionLabel(
                 cardWidth,
-                "TLS 1.2 Durumu: Kontrol ediliyor...\r\nKayıt defteri yedeği alarak SCHANNEL protokol anahtarlarını yapılandırır; Windows ve Internet Explorer üzerinden TLS 1.1 / 1.2 bağlantılarını etkinleştirir. Tüm .NET Framework sürümleri için SchUseStrongCrypto anahtarını aktif eder.");
+                "TLS 1.2 Durumu: Kontrol ediliyor...\r\nSCHANNEL kayıt defteri anahtarları ile işletim sistemi düzeyindeki KB4019276 (XP POSReady 2009 / Vista SP2) güncellemesini ve schannel.dll sürümünü birlikte denetler.");
             cardTls.Controls.Add(_lblTlsDesc);
 
             var btnEnableTls = new AeroButton

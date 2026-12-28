@@ -39,7 +39,7 @@ namespace LegacyLeon.Modules
             var netReport = NetworkDiagnostics.ScanWirelessCompatibility();
             var smoothing = DisplayTweaks.GetCurrentState();
             bool isAdmin = ProcessRunner.IsAdministrator();
-            bool tls12 = CertManager.IsTLS12Configured();
+            Tls12StatusInfo tlsStatus = CertManager.EvaluateTls12Status();
             bool posReady = CertManager.IsPosReadyApplied();
 
             string hostValue = sanitizeSensitiveData ? "<REDACTED-HOST>" : Environment.MachineName;
@@ -67,7 +67,7 @@ namespace LegacyLeon.Modules
                 sb.AppendLine($"- **Recommended Browser:** {specs.RecommendedBrowser}");
                 sb.AppendLine();
                 sb.AppendLine("## 2. Security, TLS & Updates");
-                sb.AppendLine($"- **SCHANNEL TLS 1.2:** {(tls12 ? "Enabled" : "Disabled / Not Configured")}");
+                sb.AppendLine($"- **TLS 1.2:** {tlsStatus.StatusBadge} (schannel.dll: {tlsStatus.SchannelDllVersion ?? "N/A"}, {tlsStatus.UpdateDetail})");
                 sb.AppendLine($"- **POSReady 2009 Registry:** {(posReady ? "Enabled" : "Disabled / Not Applied")}");
                 sb.AppendLine($"- **exFAT (KB955704):** {PackageCatalog.FormatStatusBadge(exfat.Status)} (exfat.sys: {exfat.ExFatDriverVersion ?? "N/A"}, MUI: {(exfat.IsMuiSystem ? "Yes" : "No")})");
                 sb.AppendLine($"- **MS17-010 (KB4012598):** {PackageCatalog.FormatStatusBadge(ms17.Status)} (srv.sys: {ms17.CurrentComponentVersion ?? "N/A"})");
@@ -121,7 +121,7 @@ namespace LegacyLeon.Modules
                 sb.AppendLine($"Browser Advice  : {specs.RecommendedBrowser}");
                 sb.AppendLine();
                 sb.AppendLine("[2. SECURITY, TLS & UPDATES]");
-                sb.AppendLine($"TLS 1.2         : {(tls12 ? "Enabled" : "Disabled / Not Configured")}");
+                sb.AppendLine($"TLS 1.2         : {tlsStatus.StatusBadge} (schannel.dll: {tlsStatus.SchannelDllVersion ?? "N/A"}, {tlsStatus.UpdateDetail})");
                 sb.AppendLine($"POSReady 2009   : {(posReady ? "Enabled" : "Disabled / Not Applied")}");
                 sb.AppendLine($"exFAT (KB955704): {PackageCatalog.FormatStatusBadge(exfat.Status)} (exfat.sys: {exfat.ExFatDriverVersion ?? "N/A"}, MUI: {(exfat.IsMuiSystem ? "Yes" : "No")})");
                 sb.AppendLine($"MS17-010        : {PackageCatalog.FormatStatusBadge(ms17.Status)} (srv.sys: {ms17.CurrentComponentVersion ?? "N/A"})");
