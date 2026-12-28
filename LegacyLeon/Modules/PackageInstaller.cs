@@ -20,6 +20,7 @@ namespace LegacyLeon.Modules
         public string ResolvedFilePath { get; set; }
         public string ComputedSha256 { get; set; }
         public string SignerSubject { get; set; }
+        public string SignatureWarning { get; set; }
         public bool IsPendingSystemReboot { get; set; }
     }
 
@@ -73,11 +74,109 @@ namespace LegacyLeon.Modules
         private static readonly Guid WINTRUST_ACTION_GENERIC_VERIFY_V2 =
             new Guid("{00AAC56B-CD44-11d0-8CC2-00C04FC295EE}");
 
+        private const uint WTD_UI_NONE = 2;
+        private const uint WTD_REVOKE_NONE = 0;
+        private const uint WTD_REVOKE_WHOLECHAIN = 1;
+        private const uint WTD_CHOICE_FILE = 1;
+        private const uint WTD_STATEACTION_VERIFY = 1;
+        private const uint WTD_STATEACTION_CLOSE = 2;
+        private const uint WTD_REVOCATION_CHECK_NONE = 0x00000010;
+        private const uint WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT = 0x00000080;
+        private const uint WTD_CACHE_ONLY_URL_RETRIEVAL = 0x00001000;
+
+        private const int ERROR_SUCCESS = 0;
+        private const int TRUST_E_NOSIGNATURE = unchecked((int)0x800B0100);
+        private const int TRUST_E_EXPLICIT_DISTRUST = unchecked((int)0x800B0111);
+        private const int TRUST_E_SUBJECT_NOT_TRUSTED = unchecked((int)0x800B0004);
+        private const int TRUST_E_BAD_DIGEST = unchecked((int)0x80096010);
+        private const int TRUST_E_CERT_SIGNATURE = unchecked((int)0x80096004);
+        private const int CERT_E_EXPIRED = unchecked((int)0x800B0101);
+        private const int CERT_E_UNTRUSTEDROOT = unchecked((int)0x800B0109);
+        private const int CERT_E_CHAINING = unchecked((int)0x800B010A);
+        private const int CERT_E_REVOKED = unchecked((int)0x800B010C);
+        private const int CERT_E_UNTRUSTEDTESTROOT = unchecked((int)0x800B010D);
+        private const int CERT_E_REVOCATION_FAILURE = unchecked((int)0x800B010E);
+        private const int CRYPT_E_NO_REVOCATION_CHECK = unchecked((int)0x80092012);
+        private const int CRYPT_E_REVOCATION_OFFLINE = unchecked((int)0x80092013);
+
         [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = false, CharSet = CharSet.Unicode)]
         private static extern int WinVerifyTrust(
             [In] IntPtr hwnd,
             [In][MarshalAs(UnmanagedType.LPStruct)] Guid pgActionID,
             [In] ref WINTRUST_DATA pWVTData);
+
+        private static int RunWinVerifyTrust(string filePath, uint fdwRevocationChecks, uint dwProvFlags)
+        {
+            var fileInfo = new WINTRUST_FILE_INFO
+            {
+                cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_FILE_INFO)),
+                pcwszFilePath = filePath,
+                hFile = IntPtr.Zero,
+                pgKnownSubject = IntPtr.Zero
+            };
+
+            IntPtr pFileInfo = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(WINTRUST_FILE_INFO)));
+            var wvtData = new WINTRUST_DATA
+            {
+                cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_DATA)),
+                pPolicyCallbackData = IntPtr.Zero,
+                pSIPClientData = IntPtr.Zero,
+                dwUIChoice = WTD_UI_NONE,
+                fdwRevocationChecks = fdwRevocationChecks,
+                dwUnionChoice = WTD_CHOICE_FILE,
+                pFile = pFileInfo,
+                dwStateAction = WTD_STATEACTION_VERIFY,
+                hWVTStateData = IntPtr.Zero,
+                pwszURLReference = IntPtr.Zero,
+                dwProvFlags = dwProvFlags,
+                dwUIContext = 0
+            };
+
+            try
+            {
+                Marshal.StructureToPtr(fileInfo, pFileInfo, false);
+                return WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, ref wvtData);
+            }
+            finally
+            {
+                try
+                {
+                    wvtData.dwStateAction = WTD_STATEACTION_CLOSE;
+                    WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, ref wvtData);
+                }
+                catch { }
+                Marshal.FreeHGlobal(pFileInfo);
+            }
+        }
+
+        private static string DescribeWinVerifyTrustError(int status)
+        {
+            switch (status)
+            {
+                case TRUST_E_NOSIGNATURE:
+                    return $"Dosyada geçerli bir Authenticode imzası yok (TRUST_E_NOSIGNATURE, 0x{status:X8}).";
+                case TRUST_E_BAD_DIGEST:
+                    return $"Dosya bütünlük özeti bozulmuş veya dosya değiştirilmiş (TRUST_E_BAD_DIGEST, 0x{status:X8}).";
+                case TRUST_E_CERT_SIGNATURE:
+                    return $"Sertifika imzası doğrulanamadı (TRUST_E_CERT_SIGNATURE, 0x{status:X8}).";
+                case TRUST_E_EXPLICIT_DISTRUST:
+                    return $"Yayıncı sertifikası sistem tarafından açıkça engellenmiş (TRUST_E_EXPLICIT_DISTRUST, 0x{status:X8}).";
+                case TRUST_E_SUBJECT_NOT_TRUSTED:
+                    return $"İmza sahibi sistem tarafından güvenilir kabul edilmiyor (TRUST_E_SUBJECT_NOT_TRUSTED, 0x{status:X8}).";
+                case CERT_E_UNTRUSTEDROOT:
+                    return $"Kök sertifika güvenilir değil veya kendinden imzalı (CERT_E_UNTRUSTEDROOT, 0x{status:X8}).";
+                case CERT_E_UNTRUSTEDTESTROOT:
+                    return $"Test kök sertifikası güvenilir değil (CERT_E_UNTRUSTEDTESTROOT, 0x{status:X8}).";
+                case CERT_E_EXPIRED:
+                    return $"İmza sertifikasının süresi dolmuş veya henüz geçerli değil (CERT_E_EXPIRED, 0x{status:X8}).";
+                case CERT_E_REVOKED:
+                    return $"İmza sertifikası yayıncı/CA tarafından iptal edilmiş (CERT_E_REVOKED, 0x{status:X8}).";
+                case CERT_E_CHAINING:
+                    return $"Sertifika güven zinciri kurulamadı (CERT_E_CHAINING, 0x{status:X8}).";
+                default:
+                    return $"WinVerifyTrust doğrulaması başarısız (0x{status:X8}).";
+            }
+        }
 
         #endregion
 
@@ -103,12 +202,33 @@ namespace LegacyLeon.Modules
         }
 
         /// <summary>
-        /// Verifies whether a binary carries a valid Authenticode signature and extracts its signer subject.
+        /// Strictly verifies a binary's Authenticode signature and certificate chain via WinVerifyTrust.
+        /// Rejects unsigned, tampered, self-signed, untrusted-root, expired, and revoked certificates (fail-closed).
         /// </summary>
         public static bool VerifyAuthenticodeSignature(string filePath, out string signerSubject, out string errorDetail)
         {
+            bool revocationOfflineWarning;
+            string warningDetail;
+            return VerifyAuthenticodeSignature(filePath, out signerSubject, out errorDetail, out revocationOfflineWarning, out warningDetail);
+        }
+
+        /// <summary>
+        /// Strictly verifies a binary's Authenticode signature and certificate chain via WinVerifyTrust.
+        /// Pass 1 enforces full-chain verification with revocation checks. Only explicit revocation-unreachable
+        /// errors fall back to Pass 2 (strict offline chain verification that still rejects untrusted roots,
+        /// self-signed, expired, and tampered binaries) and report an explicit CRL-unverified warning.
+        /// </summary>
+        public static bool VerifyAuthenticodeSignature(
+            string filePath,
+            out string signerSubject,
+            out string errorDetail,
+            out bool revocationOfflineWarning,
+            out string warningDetail)
+        {
             signerSubject = null;
             errorDetail = null;
+            revocationOfflineWarning = false;
+            warningDetail = null;
 
             if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
             {
@@ -132,59 +252,50 @@ namespace LegacyLeon.Modules
                 return false;
             }
 
-            // Also run WinVerifyTrust with WTD_UI_NONE (2) and WTD_REVOKE_NONE (0) for offline XP/Vista environments
             try
             {
-                var fileInfo = new WINTRUST_FILE_INFO
+                // Pass 1: Strict full-chain + revocation check
+                int status = RunWinVerifyTrust(
+                    filePath,
+                    WTD_REVOKE_WHOLECHAIN,
+                    WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT);
+
+                if (status == ERROR_SUCCESS)
                 {
-                    cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_FILE_INFO)),
-                    pcwszFilePath = filePath,
-                    hFile = IntPtr.Zero,
-                    pgKnownSubject = IntPtr.Zero
-                };
+                    return true;
+                }
 
-                IntPtr pFileInfo = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(WINTRUST_FILE_INFO)));
-                try
+                // Only revocation endpoint unreachability may fall back to offline chain verification.
+                if (status == CERT_E_REVOCATION_FAILURE ||
+                    status == CRYPT_E_REVOCATION_OFFLINE ||
+                    status == CRYPT_E_NO_REVOCATION_CHECK)
                 {
-                    Marshal.StructureToPtr(fileInfo, pFileInfo, false);
+                    // Pass 2: Strict offline chain check (still rejects untrusted root, self-signed, expired, bad digest/sig)
+                    int offlineStatus = RunWinVerifyTrust(
+                        filePath,
+                        WTD_REVOKE_NONE,
+                        WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL);
 
-                    var wvtData = new WINTRUST_DATA
+                    if (offlineStatus == ERROR_SUCCESS)
                     {
-                        cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_DATA)),
-                        pPolicyCallbackData = IntPtr.Zero,
-                        pSIPClientData = IntPtr.Zero,
-                        dwUIChoice = 2, // WTD_UI_NONE
-                        fdwRevocationChecks = 0, // WTD_REVOKE_NONE (offline-safe)
-                        dwUnionChoice = 1, // WTD_CHOICE_FILE
-                        pFile = pFileInfo,
-                        dwStateAction = 0, // WTD_STATEACTION_IGNORE
-                        hWVTStateData = IntPtr.Zero,
-                        pwszURLReference = IntPtr.Zero,
-                        dwProvFlags = 0x00000010, // WTD_CACHE_ONLY_URL_RETRIEVAL
-                        dwUIContext = 0
-                    };
-
-                    int status = WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, ref wvtData);
-                    // 0 = ERROR_SUCCESS. On unpatched XP without new root certs, CERT_E_UNTRUSTEDROOT (0x800B0109) or
-                    // CERT_E_CHAINING (0x800B010A) can occur before root cert update, while TRUST_E_NOSIGNATURE (0x800B0100)
-                    // or TRUST_E_BAD_DIGEST (0x80096010) indicates a corrupt/unsigned file.
-                    if (status == unchecked((int)0x800B0100) || status == unchecked((int)0x80096010))
-                    {
-                        errorDetail = $"Dijital imza bütünlük kontrolü başarısız (WinVerifyTrust: 0x{status:X8}).";
-                        return false;
+                        revocationOfflineWarning = true;
+                        warningDetail = "İmza zinciri geçerli, çevrimdışı olduğu için CRL doğrulanamadı.";
+                        return true;
                     }
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(pFileInfo);
-                }
-            }
-            catch
-            {
-                // If wintrust P/Invoke is unavailable, rely on X509Certificate.CreateFromSignedFile check above
-            }
 
-            return true;
+                    errorDetail = DescribeWinVerifyTrustError(offlineStatus);
+                    return false;
+                }
+
+                errorDetail = DescribeWinVerifyTrustError(status);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                // Fail closed if WinVerifyTrust cannot be invoked
+                errorDetail = "WinVerifyTrust çağrısı başarısız (güvenlik doğrulaması reddedildi): " + ex.Message;
+                return false;
+            }
         }
 
         /// <summary>
@@ -396,17 +507,25 @@ namespace LegacyLeon.Modules
             {
                 string signer;
                 string sigErr;
-                if (!VerifyAuthenticodeSignature(resolvedPath, out signer, out sigErr))
+                bool revOffline;
+                string sigWarn;
+                if (!VerifyAuthenticodeSignature(resolvedPath, out signer, out sigErr, out revOffline, out sigWarn))
                 {
                     result.Status = PackageStatus.InvalidSignature;
                     result.Message = $"Dijital imza doğrulaması başarısız ({entry.FileName}): {sigErr}";
                     return result;
                 }
                 result.SignerSubject = signer;
+                if (revOffline)
+                {
+                    result.SignatureWarning = sigWarn;
+                }
             }
 
             result.Status = PackageStatus.ReadyToInstall;
-            result.Message = $"Paket doğrulandı ({entry.FileName}, SHA-256: {actualSha256.Substring(0, 12)}...). Kuruluma hazır.";
+            result.Message = string.IsNullOrEmpty(result.SignatureWarning)
+                ? $"Paket doğrulandı ({entry.FileName}, SHA-256: {actualSha256.Substring(0, 12)}...). Kuruluma hazır."
+                : $"Paket doğrulandı ({entry.FileName}, SHA-256: {actualSha256.Substring(0, 12)}...). [UYARI] {result.SignatureWarning}";
             return result;
         }
 
@@ -538,6 +657,10 @@ namespace LegacyLeon.Modules
             if (!string.IsNullOrEmpty(validation.SignerSubject))
             {
                 logger($"[İMZA] Authenticode İmzacı: {validation.SignerSubject}", LogLevel.Info);
+            }
+            if (!string.IsNullOrEmpty(validation.SignatureWarning))
+            {
+                logger($"[İMZA UYARISI] {validation.SignatureWarning}", LogLevel.Warning);
             }
 
             progressCallback?.Invoke(25);
@@ -693,7 +816,13 @@ namespace LegacyLeon.Modules
             string computedHash = ComputeSha256Managed(selectedPath);
             string signer;
             string sigErr;
-            bool signed = VerifyAuthenticodeSignature(selectedPath, out signer, out sigErr);
+            bool revOffline;
+            string sigWarn;
+            bool signed = VerifyAuthenticodeSignature(selectedPath, out signer, out sigErr, out revOffline, out sigWarn);
+            if (signed && revOffline && !string.IsNullOrEmpty(sigWarn))
+            {
+                logger($"[İMZA UYARISI] {fi.Name}: {sigWarn}", LogLevel.Warning);
+            }
             string archText = "N/A";
             if (string.Equals(fi.Extension, ".exe", StringComparison.OrdinalIgnoreCase))
             {
@@ -787,12 +916,18 @@ namespace LegacyLeon.Modules
 
                 var lblSig = new Label
                 {
-                    Text = signed
-                        ? $"Authenticode İmza: [GEÇERLİ] {signer}"
-                        : $"Authenticode İmza: [YOK / UYARI] {sigErr}",
+                    Text = !signed
+                        ? $"Authenticode İmza: [GEÇERSİZ / YOK] {sigErr}"
+                        : revOffline
+                            ? $"Authenticode İmza: [GEÇERLİ — ÇEVRİMDIŞI CRL] {signer} ({sigWarn})"
+                            : $"Authenticode İmza: [GEÇERLİ] {signer}",
                     Location = new Point(16, 120),
                     Size = new Size(592, 34),
-                    ForeColor = signed ? AeroTheme.SuccessDark : Color.FromArgb(180, 83, 9)
+                    ForeColor = !signed
+                        ? Color.FromArgb(185, 28, 28)
+                        : revOffline
+                            ? Color.FromArgb(180, 83, 9)
+                            : AeroTheme.SuccessDark
                 };
                 dlg.Controls.Add(lblSig);
 
