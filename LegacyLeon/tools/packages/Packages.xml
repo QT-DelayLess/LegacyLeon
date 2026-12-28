@@ -37,7 +37,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Software Supplemental Update License"
-    DetectionStrategy="FileExists:%SystemRoot%\System32\drivers\exfat.sys" />
+    DetectionStrategy="FileExists:%SystemRoot%\System32\drivers\exfat.sys"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <Package
     Id="XP_EXFAT_KB955704_TRK"
@@ -60,7 +63,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Software Supplemental Update License"
-    DetectionStrategy="FileExists:%SystemRoot%\System32\drivers\exfat.sys" />
+    DetectionStrategy="FileExists:%SystemRoot%\System32\drivers\exfat.sys"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <Package
     Id="XP_MS17_010_KB4012598_X86"
@@ -83,7 +89,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Security Update License"
-    DetectionStrategy="SrvSysVersionXP:5.1.2600.7208" />
+    DetectionStrategy="SrvSysVersionXP:5.1.2600.7208"
+    PortProfile="minimal,all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <Package
     Id="VISTA_MS17_010_KB4012598_X86"
@@ -106,7 +115,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Security Update License"
-    DetectionStrategy="SrvSysVersionVista:6.0.6002.19743|6.0.6002.24067" />
+    DetectionStrategy="SrvSysVersionVista:6.0.6002.19743|6.0.6002.24067"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <Package
     Id="VISTA_MS17_010_KB4012598_X64"
@@ -129,7 +141,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Security Update License"
-    DetectionStrategy="SrvSysVersionVista:6.0.6002.19743|6.0.6002.24067" />
+    DetectionStrategy="SrvSysVersionVista:6.0.6002.19743|6.0.6002.24067"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <Package
     Id="XP_MSI45_KB942288_X86"
@@ -152,7 +167,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft Redistributable License"
-    DetectionStrategy="MsiVersion:4.5" />
+    DetectionStrategy="MsiVersion:4.5"
+    PortProfile="minimal,all"
+    PortMode="Manual"
+    PortNote="Microsoft Update Catalog requires browser selection" />
 
   <!-- ===================================================================== -->
   <!-- TAB 3: ARCHIVE UTILITIES & MULTIMEDIA RUNTIMES                        -->
@@ -178,7 +196,12 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="GNU LGPL v2.1+ with unRAR restriction (Igor Pavlov)"
-    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\7-Zip" />
+    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\7-Zip"
+    PortProfile="minimal,gaming,all"
+    PortMode="GitHubLatest"
+    DirectDownloadUrl="https://github.com/ip7z/7zip/releases/download/26.06/7z2606.exe"
+    GitHubRepo="ip7z/7zip"
+    GitHubAssetPattern="^7z\d+\.exe$" />
 
   <Package
     Id="SEVENZIP_X64"
@@ -201,7 +224,12 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="GNU LGPL v2.1+ with unRAR restriction (Igor Pavlov)"
-    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\7-Zip" />
+    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\7-Zip"
+    PortProfile="all"
+    PortMode="GitHubLatest"
+    DirectDownloadUrl="https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe"
+    GitHubRepo="ip7z/7zip"
+    GitHubAssetPattern="^7z\d+-x64\.exe$" />
 
   <Package
     Id="LAV_FILTERS_XP_0702"
@@ -224,7 +252,13 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="GNU GPL v2+ (Hendrik Leppkes / Nevcairiel)"
-    DetectionStrategy="LavFiltersInstalled" />
+    DetectionStrategy="LavFiltersInstalled"
+    PortProfile="gaming,all"
+    PortMode="GitHubTag"
+    DirectDownloadUrl="https://github.com/Nevcairiel/LAVFilters/releases/download/0.70.2/LAVFilters-0.70.2-Installer.exe"
+    GitHubRepo="Nevcairiel/LAVFilters"
+    GitHubTag="0.70.2"
+    GitHubAssetPattern="^LAVFilters-0\.70\.2-Installer\.exe$" />
 
   <Package
     Id="LAV_FILTERS_VISTA"
@@ -247,7 +281,13 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="GNU GPL v2+ (Hendrik Leppkes / Nevcairiel)"
-    DetectionStrategy="LavFiltersInstalled" />
+    DetectionStrategy="LavFiltersInstalled"
+    PortProfile="gaming,all"
+    PortMode="GitHubTag"
+    DirectDownloadUrl="https://github.com/Nevcairiel/LAVFilters/releases/download/0.70.2/LAVFilters-0.70.2-Installer.exe"
+    GitHubRepo="Nevcairiel/LAVFilters"
+    GitHubTag="0.70.2"
+    GitHubAssetPattern="^LAVFilters-0\.70\.2-Installer\.exe$" />
 
   <Package
     Id="OPENAL_11"
@@ -270,7 +310,11 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="Creative Labs OpenAL Redistributable License"
-    DetectionStrategy="FileExists:%SystemRoot%\System32\OpenAL32.dll" />
+    DetectionStrategy="FileExists:%SystemRoot%\System32\OpenAL32.dll"
+    PortProfile="gaming,all"
+    PortMode="DirectZipExtractFile"
+    DirectDownloadUrl="https://www.openal.org/downloads/oalinst.zip"
+    ExtractEntry="oalinst.exe" />
 
   <Package
     Id="XNA_FRAMEWORK_40"
@@ -293,7 +337,10 @@
     SHA256=""
     SignatureRequired="true"
     LicenseInfo="Microsoft XNA Framework Redistributable License"
-    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\Microsoft\XNA\Framework\v4.0" />
+    DetectionStrategy="RegistryKey:HKLM\SOFTWARE\Microsoft\XNA\Framework\v4.0"
+    PortProfile="gaming,all"
+    PortMode="Direct"
+    DirectDownloadUrl="https://download.microsoft.com/download/5/3/a/53a804c8-ec78-43cd-a0f0-2fb4d45603d3/xnafx40_redist.msi" />
 
   <Package
     Id="IRFANVIEW_X86"
@@ -316,7 +363,10 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="IrfanView Freeware License (Non-Commercial Only — Irfan Skiljan)"
-    DetectionStrategy="IrfanViewInstalled" />
+    DetectionStrategy="IrfanViewInstalled"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Non-commercial freeware; download directly from vendor page" />
 
   <Package
     Id="IRFANVIEW_X64"
@@ -339,5 +389,99 @@
     SHA256=""
     SignatureRequired="false"
     LicenseInfo="IrfanView Freeware License (Non-Commercial Only — Irfan Skiljan)"
-    DetectionStrategy="IrfanViewInstalled" />
+    DetectionStrategy="IrfanViewInstalled"
+    PortProfile="all"
+    PortMode="Manual"
+    PortNote="Non-commercial freeware; download directly from vendor page" />
+
+  <!-- ===================================================================== -->
+  <!-- COMPANION TOOLS (Consumed by LegacyLeon-PORT; ignored by PackageCatalog) -->
+  <!-- ===================================================================== -->
+  <CompanionTools>
+    <CompanionTool
+      Id="ROOT_CERTS_SST"
+      Name="Microsoft Trusted Root Certificates (.sst via Windows Update)"
+      RelativePath="certs\WindowsRoot.sst"
+      PortProfile="minimal,gaming,all"
+      PortMode="CertUtilSst"
+      OfficialSourceUrl="https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/configure-trusted-roots-and-disallowed-certificates"
+      PortNote="Generated locally from Microsoft Windows Update via built-in certutil.exe -generateSSTFromWU" />
+
+    <CompanionTool
+      Id="SUPERMIUM_X86"
+      Name="Supermium Chromium Browser (32-bit XP/Vista Installer)"
+      RelativePath="supermium_installer.exe"
+      PortProfile="minimal,gaming,all"
+      PortMode="GitHubLatest"
+      GitHubRepo="win32ss/supermium"
+      GitHubAssetPattern="^supermium_.*_32_setup\.exe$"
+      OfficialSourceUrl="https://github.com/win32ss/supermium/releases" />
+
+    <CompanionTool
+      Id="MYPAL68_X86"
+      Name="Mypal 68 Quantum Gecko Browser (32-bit Portable)"
+      RelativePath="mypal\mypal.exe"
+      PortProfile="minimal,all"
+      PortMode="GitHubLatestZipDir"
+      GitHubRepo="Feodor2/Mypal68"
+      GitHubAssetPattern="^mypal-.*\.en-us\.win32\.zip$"
+      GitHubAssetFallbackPattern="win32\.zip$"
+      ExtractDir="mypal"
+      OfficialSourceUrl="https://github.com/Feodor2/Mypal68/releases" />
+
+    <CompanionTool
+      Id="LEGACY_UPDATE"
+      Name="Legacy Update (Windows Update Client)"
+      RelativePath="LegacyUpdate.exe"
+      PortProfile="minimal,all"
+      PortMode="DirectOrManual"
+      DirectDownloadUrl="https://legacyupdate.net/download-legacyupdate"
+      OfficialSourceUrl="https://legacyupdate.net/"
+      PortNote="Often protected by Cloudflare bot challenge (HTTP 403); download via browser if blocked" />
+
+    <CompanionTool
+      Id="DIRECTX_JUN2010"
+      Name="DirectX 9.0c End-User Runtime (June 2010)"
+      RelativePath="directx_jun2010_redist.exe"
+      PortProfile="gaming,all"
+      PortMode="Direct"
+      DirectDownloadUrl="https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
+      OfficialSourceUrl="https://www.microsoft.com/en-us/download/details.aspx?id=8109" />
+
+    <CompanionTool
+      Id="DOTNET_35_SP1"
+      Name=".NET Framework 3.5 SP1 Standalone Installer"
+      RelativePath="dotnetfx35.exe"
+      PortProfile="gaming,all"
+      PortMode="Direct"
+      DirectDownloadUrl="https://download.microsoft.com/download/2/0/e/20e90413-712f-438c-988e-fdaa79a8ac3d/dotnetfx35.exe"
+      OfficialSourceUrl="https://www.microsoft.com/en-us/download/details.aspx?id=25150" />
+
+    <CompanionTool
+      Id="DOTNET_40_FULL"
+      Name=".NET Framework 4.0 Full Standalone Installer"
+      RelativePath="dotNetFx40_Full_x86_x64.exe"
+      PortProfile="minimal,gaming,all"
+      PortMode="Direct"
+      DirectDownloadUrl="https://download.microsoft.com/download/9/5/A/95A9616B-7A37-4AF6-BC36-D6EA96C8DAAE/dotNetFx40_Full_x86_x64.exe"
+      OfficialSourceUrl="https://www.microsoft.com/en-us/download/details.aspx?id=17718" />
+
+    <CompanionTool
+      Id="VCREDIST_AIO"
+      Name="Visual C++ 2005-2019 Legacy Redistributables"
+      RelativePath="vcredist\vcredist_aio.exe"
+      PortProfile="gaming,all"
+      PortMode="Manual"
+      OfficialSourceUrl="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"
+      PortNote="Place official Microsoft VC++ installers in tools\vcredist\ (see tools\README.md)" />
+
+    <CompanionTool
+      Id="DSOAL_BUNDLE"
+      Name="DSOAL + OpenAL Soft (Per-Game 3D Audio DLLs)"
+      RelativePath="audio\DSOAL\x86\dsound.dll"
+      PortProfile="gaming,all"
+      PortMode="Manual"
+      OfficialSourceUrl="https://github.com/kcat/dsoal"
+      PortNote="No official GitHub binary release; place compiled dsound.dll, dsoal-aldrv.dll, and soft_oal.dll in tools\audio\DSOAL\x86\ or x64\" />
+  </CompanionTools>
 </Packages>

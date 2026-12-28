@@ -2,7 +2,7 @@
 
 **[English](README.md) | [Türkçe](README_TR.md)**
 
-An all-in-one, offline-first provisioning, TLS/root-certificate recovery, and runtime orchestration suite for **Windows XP SP3 (32/64-bit)** and **Windows Vista SP2 (32/64-bit)** built with C#, Windows Forms, and native GDI+ with zero third-party runtime dependencies.
+One `.NET 4.0` binary. Zero third-party runtime bloat. Offline-first recovery and provisioning for **Windows XP SP3 (32/64-bit)** and **Windows Vista SP2 (32/64-bit)**, engineered properly.
 
 [![Build LegacyLeon](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml/badge.svg)](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml)
 ![.NET Framework 4.0](https://img.shields.io/badge/.NET%20Framework-4.0-512BD4)
@@ -10,7 +10,7 @@ An all-in-one, offline-first provisioning, TLS/root-certificate recovery, and ru
 ![Zero Runtime Deps](https://img.shields.io/badge/runtime%20deps-0%20third--party-0d9488)
 ![MIT License](https://img.shields.io/badge/license-MIT-22c55e)
 
-> **Security notice:** Windows XP and Windows Vista are end-of-life operating systems. LegacyLeon automates compatibility setup and applies specific historical updates (such as KB955704, KB942288, and KB4012598 / MS17-010), but it does not make unsupported Windows installations safe for general use on untrusted networks.
+No browser required on the target machine. No Electron. No unverified batch scripts cobbled together from dead links. LegacyLeon ships as a single `PE Subsystem 5.01` WinForms executable paired with **`LegacyLeon-PORT`**, a built-in PowerShell 5.1 USB kit builder that pulls official upstream installers from Windows 10/11, verifies `SHA-256` and `Authenticode`, and stamps `Packages.xml` before you ever touch legacy hardware.
 
 ---
 
@@ -31,68 +31,82 @@ An all-in-one, offline-first provisioning, TLS/root-certificate recovery, and ru
   </tr>
 </table>
 
-<sub>Captured on a modern Windows host for layout verification, so OS-gated cards intentionally display disabled states and live registry checks report inactive status.</sub>
+<sub>Screenshots captured on a modern Windows host; OS-gated modules reflect host eligibility.</sub>
 
 ---
 
-## Why LegacyLeon? / Architecture
+## `LegacyLeon-PORT`: Offline USB Kit in 3 Steps
 
-Fresh Windows XP SP3 and Vista SP2 installs fail at almost every modern task: expired trust stores block HTTPS, `SCHANNEL` defaults leave TLS 1.2 off, missing runtime chains prevent software from starting, and modern packages rely on tools that no longer target NT 5.1/6.0. Most existing scripts scatter these steps across unverified batch files.
+Prepare a verified offline USB drive on any modern Windows 10/11 machine using built-in PowerShell 5.1+. No extra tools, no Chocolatey, no repo bloat.
 
-LegacyLeon consolidates provisioning into a single portable WinForms executable structured around three constraints:
+1. **Pull official upstream packages into a profile** (preview anytime with `-DryRun`):
+   ```powershell
+   # Interactive menu (double-click friendly)
+   .\LegacyLeon-PORT.cmd
 
-- **Zero third-party runtime dependencies:** Custom Frutiger Aero rendering (`AeroTheme`, `AeroCard`, `AeroButton`, `AeroTabStrip`, `AeroProgressBar`) uses only `System.Drawing` / GDI+ with double buffering, `GraphicsState` clipping cleanup, zero-dimension guards, and cached `Segoe UI` -> `Tahoma` / `Consolas` -> `Courier New` font fallback for clean XP systems.
-- **Offline-first with strict verification:** No external binary is downloaded or executed silently. Every catalog-managed package in `tools/packages/Packages.xml` is checked by `PackageInstaller.ValidatePackage()` against OS, Service Pack, CPU architecture, language, minimum file size, PE machine header, `SHA256Managed` digest (empty hashes are always rejected), and Win32 `WinVerifyTrust` Authenticode signatures when `SignatureRequired="true"`.
-- **Dual-layer OS gating and backups:** Operating system, Service Pack, architecture, and Administrator checks run both when enabling UI buttons and inside each backend module. Registry and file mutations write timestamped backups to `tools/backups/` (or game-local `_LegacyLeon_DSOAL_Backup/`) before touching system state.
+   # Direct profile targeting a USB drive
+   .\LegacyLeon-PORT.ps1 -Profile minimal -OutputDir E:\LegacyLeon\tools
+   .\LegacyLeon-PORT.ps1 -Profile gaming  -OutputDir E:\LegacyLeon\tools
+   .\LegacyLeon-PORT.ps1 -Profile all     -OutputDir E:\LegacyLeon\tools
+   .\LegacyLeon-PORT.ps1 --profile all --dry-run
+   ```
+2. **Verify and stamp `Packages.xml`:** `LegacyLeon-PORT` reads `tools\packages\Packages.xml` as its single source of truth, checks binary headers (rejecting HTML/Cloudflare challenge pages), prints a `SHA-256` + `Get-AuthenticodeSignature` table, and writes hashes into `Packages.xml` only after bulk confirmation (creating `Packages.xml.bak` first). Any Cloudflare-gated or Update Catalog item is skipped cleanly and printed in one browser-download checklist at the end.
+3. **Provision offline:** Plug the USB drive into the target XP SP3 or Vista SP2 machine and run `LegacyLeon.exe` as Administrator.
 
----
-
-## Core Capabilities
-
-- **Root Certificate, `.sst` Import & TLS 1.2 Recovery (`CertManager`):** Imports embedded, verified root certificates (**ISRG Root X1** `CABD2A79...`, **DigiCert Global Root G2** `DF3C24F9...`, **Sectigo USERTrust RSA** `2B8F1B57...`) into `LocalMachine\Root`, runs `rootsupd.exe` if supplied, imports offline `.sst` serialized certificate stores (`WindowsRoot.sst` / `WindowsIntermediate.sst`) via `.NET 4.0` `X509Certificate2Collection.Import()` with pre-import thumbprint backup and rollback of newly added entries, configures `SCHANNEL` TLS 1.1/1.2 plus `.NET` `SchUseStrongCrypto`, and displays live `[ETKİN]` / `[PASİF]` status for TLS 1.2 and POSReady 2009 (restricted to 32-bit XP SP3).
-- **CMOS Clock-Skew Check & SNTP Sync (`SystemTimeManager`):** Flags implausible system dates common after depleted CMOS batteries and runs pure UDP:123 SNTP (RFC 4330) drift checks with zero external dependencies. System clock updates via `SetSystemTime` require explicit administrator confirmation and log old/new UTC timestamps and delta.
-- **XML-Manifest Package Orchestration & SHA-256 Helper (`PackageCatalog`, `PackageInstaller`):** 14-entry `tools/packages/Packages.xml` manifest declaring target OS/SP, architecture, language, silent arguments, expected exit codes (`3010` reboot-required, `2359302` already-installed), `SHA-256`, and signature policy. Includes a `[YENİLE]` rescan trigger and an in-app SHA-256 & `Packages.xml` approval dialog that displays file size, `SHA256Managed` digest, Authenticode signer, and PE architecture, writing updates only on explicit confirmation after creating `Packages.xml.bak` and a timestamped copy under `tools/backups/`.
-- **System Report Exporter & Compact Console (`SystemReportExporter`, `MainForm`):** Exports OS, runtime, certificate, clock, network, DNS, and package status to `.md` or `.txt` (or clipboard) with PII sanitization enabled by default (masks hostname, username, user profile paths, and non-public IPv4 addresses). The bottom activity log supports collapse/expand for `800x600` displays, `.log`/`.txt` saving, and stage status text in `AeroProgressBar`.
-- **Browser, Runtime & Utility Provisioning (`BrowserInstaller`, `RuntimeOrchestrator`, `ArchiveUtilityManager`, `MediaRuntimeManager`, `ImageViewerManager`, `FileSystemManager`, `SystemUpdateManager`):** Hardware-aware recommendation and offline launchers for **Supermium**, **Mypal 68**, and **Legacy Update**; VC++ 2005-2019 (last XP-supported builds), DirectX 9.0c (June 2010), `.NET 3.5 SP1` and `4.0`, **7-Zip** (`x86`/`x64`, opt-in associations and optional interactive install mode), **LAV Filters** (enforces `0.70.2` on XP SP3 and blocks `0.71.0+`), **OpenAL 1.1**, **XNA Framework 4.0** (`xnafx40_redist.msi`), **IrfanView** (user-supplied, reversible associations), **exFAT (`KB955704`)** with XP MUI checks, **MS17-010 (`KB4012598`)** with numeric `srv.sys` verification, and **Windows Installer 4.5 (`KB942288`)**.
-- **Hardware, Kernel & Audio Compatibility (`KernelTweaks`, `DisplayTweaks`, `ThemeManager`, `GameAudioCompatManager`):** SATA AHCI registry preparation and INF/SYS PE architecture validation, 32-bit PAE (`boot.ini`/BCD) and `PatchPAE2` launcher (blocked on x64), Vista SP2 x64 Extended Kernel launcher (strictly Vista SP2 x64), legacy service tweaks (`cisvc`, `ERSvc`, `MenuShowDelay`), ClearType and font smoothing via `SystemParametersInfo` with XML backup/restore, XP `.theme`/`.msstyles` import without patching `uxtheme.dll`, optional `.ttf`/`.otf` font import protecting core system fonts, and per-game **DSOAL** + OpenAL Soft 3D audio deployment with PE header matching and rollback (hard-blocked from `System32`/`SysWOW64`).
-- **Network & DNS Diagnostics (`NetworkDiagnostics`, `DnsManager`):** XP/Vista-compatible adapter, driver, and wireless service inspection (`WZCSVC`/`Wlansvc`), plus adapter-specific IPv4 DNS management via WMI `Win32_NetworkAdapterConfiguration.SetDNSServerSearchOrder` with XML backup and restore without altering IP, subnet mask, gateway, or IP DHCP state.
+> **Redistribution note:** Zero third-party executables or proprietary Microsoft binaries are hosted in this repository. `LegacyLeon-PORT` fetches packages directly from official upstream vendors onto your own machine under each vendor's license.
 
 ---
 
-## Compatibility & Engineering Constraints
+## Engineering Architecture
 
-| Constraint | Value / Implementation |
+LegacyLeon consolidates dead-OS recovery into one portable executable built around three hard rules:
+
+- **Zero third-party runtime dependencies:** Custom Frutiger Aero rendering (`AeroTheme`, `AeroCard`, `AeroButton`, `AeroTabStrip`, `AeroProgressBar`) runs purely on `System.Drawing` / GDI+ with double buffering, `GraphicsState` clipping cleanup, zero-dimension guards, and cached `Segoe UI` -> `Tahoma` / `Consolas` -> `Courier New` fallback for clean XP installs.
+- **Strict verification before execution:** `PackageInstaller.ValidatePackage()` blocks any catalog package in `tools/packages/Packages.xml` that fails OS, Service Pack, CPU architecture, language, minimum file size, PE machine header, `SHA256Managed` digest (empty hashes are rejected), or Win32 `WinVerifyTrust` Authenticode checks when `SignatureRequired="true"`.
+- **Dual-layer OS gating and rollback:** OS, Service Pack, architecture, and Administrator checks run in both the UI and every backend module. Registry, certificate, DNS, ClearType, and game-audio operations save timestamped backups under `tools/backups/` (or `_LegacyLeon_DSOAL_Backup/`) before mutating state.
+
+---
+
+## Capabilities
+
+- **Root CAs, `.sst` Store Import & TLS 1.2 (`CertManager`):** Installs byte-verified embedded root certificates (**ISRG Root X1** `CABD2A79...`, **DigiCert Global Root G2** `DF3C24F9...`, **Sectigo USERTrust RSA** `2B8F1B57...`) into `LocalMachine\Root`, runs `rootsupd.exe` if supplied, imports offline `.sst` certificate stores (`WindowsRoot.sst` / `WindowsIntermediate.sst`) via `.NET 4.0` `X509Certificate2Collection.Import()` with thumbprint backup and rollback of newly added entries, activates `SCHANNEL` TLS 1.1/1.2 plus `.NET` `SchUseStrongCrypto`, and reports live `[ETKİN]` / `[PASİF]` state for TLS 1.2 and POSReady 2009 (gated to 32-bit XP SP3).
+- **CMOS Clock-Skew Recovery & Pure SNTP (`SystemTimeManager`):** Detects implausible system dates caused by dead CMOS batteries and runs dependency-free RFC 4330 UDP:123 SNTP drift checks. `SetSystemTime` writes execute only after explicit administrator confirmation and log old/new UTC timestamps and delta.
+- **XML-Manifest Orchestration & SHA-256 Helper (`PackageCatalog`, `PackageInstaller`):** 14-entry `tools/packages/Packages.xml` manifest shared with `LegacyLeon-PORT`, declaring OS/SP, architecture, language, silent arguments, exit codes (`3010` reboot-required, `2359302` already-installed), `SHA-256`, and signature policy. Includes `[YENİLE]` rescan and an in-app SHA-256 approval dialog (file size, digest, Authenticode signer, PE arch, automatic `Packages.xml.bak`).
+- **Sanitized Diagnostics & Compact Console (`SystemReportExporter`, `MainForm`):** Exports OS, runtime, certificate, clock, network, DNS, and package state to `.md` or `.txt` (or clipboard) with PII sanitization enabled by default (redacts hostname, username, profile paths, and non-public IPv4 addresses). Collapsible bottom log console fits `800x600`, saves `.log`/`.txt`, and surfaces stage progress in `AeroProgressBar`.
+- **Browsers, Runtimes & System Updates (`BrowserInstaller`, `RuntimeOrchestrator`, `ArchiveUtilityManager`, `MediaRuntimeManager`, `ImageViewerManager`, `FileSystemManager`, `SystemUpdateManager`):** Hardware-aware recommendation and offline launchers for **Supermium**, **Mypal 68**, and **Legacy Update**; VC++ 2005-2019 legacy chain, DirectX 9.0c (June 2010), `.NET 3.5 SP1` and `4.0`, **7-Zip** (`x86`/`x64`, opt-in associations and interactive install mode), **LAV Filters** (pinned to `0.70.2` on XP SP3, blocking `0.71.0+`), **OpenAL 1.1**, **XNA Framework 4.0**, **IrfanView** (user-supplied, reversible associations), **exFAT (`KB955704`)** with XP MUI checks, **MS17-010 (`KB4012598`)** with numeric `srv.sys` verification, and **Windows Installer 4.5 (`KB942288`)**.
+- **Hardware, Kernel, Display & 3D Audio (`KernelTweaks`, `DisplayTweaks`, `ThemeManager`, `GameAudioCompatManager`):** SATA AHCI registry preparation and INF/SYS PE architecture validation, 32-bit PAE (`boot.ini`/BCD) and `PatchPAE2` launcher (blocked on x64), Vista SP2 x64 Extended Kernel launcher (strictly Vista SP2 x64), legacy service tweaks (`cisvc`, `ERSvc`, `MenuShowDelay`), ClearType via `SystemParametersInfo` with XML backup/restore, XP `.theme`/`.msstyles` import without patching `uxtheme.dll`, optional `.ttf`/`.otf` font import protecting core system fonts, and per-game PE-matched **DSOAL** + OpenAL Soft deployment with rollback (hard-blocked from `System32`/`SysWOW64`).
+- **Network & Adapter-Scoped DNS (`NetworkDiagnostics`, `DnsManager`):** XP/Vista wireless adapter, driver, and service inspection (`WZCSVC`/`Wlansvc`), plus adapter-specific IPv4 DNS management via WMI `Win32_NetworkAdapterConfiguration.SetDNSServerSearchOrder` with XML backup/restore that leaves IP, subnet mask, gateway, and DHCP state untouched.
+
+---
+
+## Compatibility & Verification
+
+| Target / Constraint | Specification |
 | :--- | :--- |
 | **Target OS** | Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`) |
-| **Runtime Target** | `.NET Framework 4.0` (`Client Profile` or `Full`), zero `.NET 4.5+` APIs (`Task.Run`, `HttpClient` not used) |
+| **Runtime Target** | `.NET Framework 4.0` (`Client Profile` or `Full`), zero `.NET 4.5+` APIs |
 | **PE Configuration** | `AnyCPU`, `SubsystemVersion = 5.01`, `HighEntropyVA = false`, `useLegacyV2RuntimeActivationPolicy="true"` |
 | **Privilege Model** | Embedded `app.manifest` (`requireAdministrator`) plus per-module admin checks |
-| **Concurrency** | `ThreadPool` async scanning and serialized background execution (`_isBusy` lock, `BeginInvoke` marshaling, `FormClosing` guard) |
-| **Process Safety** | Async stdout/stderr streaming with timeout in `ProcessRunner.ExecuteSystemCommand`, safe `WaitForExit` handling, quoted paths |
-| **Display & DPI** | Double-buffered GDI+ rendering (`GraphicsState` save/restore), tested across `800x600`, `1024x768`, `1280x720`, and `1366x768` |
+| **Concurrency** | `ThreadPool` async scanning, serialized execution (`_isBusy`), `BeginInvoke`, `FormClosing` guard |
+| **Process Safety** | Async stdout/stderr streaming with timeout in `ProcessRunner.ExecuteSystemCommand`, quoted paths |
+| **Display & Layout** | Double-buffered GDI+ (`GraphicsState` save/restore), audited across `800x600`, `1024x768`, `1280x720`, `1366x768` |
+
+CI-verified on `windows-latest` targeting `.NET Framework 4.0` and `PE Subsystem 5.01`; bare-metal XP SP3 and Vista SP2 VM matrix is tracked for `v1.3`. LegacyLeon prepares offline compatibility and applies historical updates; end-of-life Windows installations should remain isolated from untrusted networks.
 
 See [`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) for the per-feature OS matrix.
 
 ---
 
-## Build & Usage
+## Build from Source
 
-Building requires Visual Studio or MSBuild with NuGet restore support. Build-time `.NET 4.0` reference assemblies are resolved via `Microsoft.NETFramework.ReferenceAssemblies.net40` (`1.0.3`, `PrivateAssets="all"`), so no pre-installed `.NET 4.0` targeting pack is required:
+No pre-installed `.NET 4.0` targeting pack is needed. Reference assemblies restore through `Microsoft.NETFramework.ReferenceAssemblies.net40` (`1.0.3`, `PrivateAssets="all"`):
 
 ```powershell
 msbuild LegacyLeon/LegacyLeon.csproj /t:Restore /p:Configuration=Release
 msbuild LegacyLeon/LegacyLeon.csproj /t:Rebuild /p:Configuration=Release /p:UseSharedCompilation=false
 ```
 
-Build outputs are placed in `LegacyLeon/bin/Release/` (`LegacyLeon.exe`, `LegacyLeon.exe.config`, and `tools/`).
-
-To prepare an offline `tools/` directory:
-
-1. Place official vendor installers in the matching subfolders listed in [`LegacyLeon/tools/README.md`](LegacyLeon/tools/README.md).
-2. Compute each file's SHA-256 hash (`Get-FileHash <file> -Algorithm SHA256` or `CertUtil -hashfile <file> SHA256`) and populate the `SHA256` attribute in [`LegacyLeon/tools/packages/Packages.xml`](LegacyLeon/tools/packages/Packages.xml).
-3. Copy the folder to target XP/Vista media and run `LegacyLeon.exe` as Administrator.
-
-See [`docs/OFFLINE_PACKAGE_GUIDE.md`](docs/OFFLINE_PACKAGE_GUIDE.md) for full packaging instructions.
+Outputs land in `LegacyLeon/bin/Release/`. For manual offline placement rules, see [`LegacyLeon/tools/README.md`](LegacyLeon/tools/README.md) and [`docs/OFFLINE_PACKAGE_GUIDE.md`](docs/OFFLINE_PACKAGE_GUIDE.md).
 
 ---
 
@@ -100,14 +114,16 @@ See [`docs/OFFLINE_PACKAGE_GUIDE.md`](docs/OFFLINE_PACKAGE_GUIDE.md) for full pa
 
 ```text
 LegacyLeon/
-├── .github/workflows/build.yml   # Release build, PE 5.01, .NET 4.0, and root-cert CI check
+├── .github/workflows/build.yml   # Release build, PE 5.01, .NET 4.0, root-CA & PORT CI checks
 ├── docs/                         # Screenshots, compatibility matrix, offline guide
+├── LegacyLeon-PORT.ps1           # PowerShell 5.1+ offline USB kit builder (reads Packages.xml)
+├── LegacyLeon-PORT.cmd           # Double-click launcher for LegacyLeon-PORT.ps1
 ├── LegacyLeon/
 │   ├── Controls/                 # AeroButton, AeroCard, AeroProgressBar, AeroTabStrip
 │   ├── Modules/                  # 19 backend modules (Cert, Time, Report, Package, DNS, Kernel, Audio, Display)
 │   ├── Theme/AeroTheme.cs        # Palette, GDI+ helpers, XP font fallback cache
 │   ├── tools/
-│   │   ├── packages/Packages.xml # Central 14-entry offline package manifest
+│   │   ├── packages/Packages.xml # Single source of truth (14 catalog + 9 companion entries)
 │   │   └── README.md             # Expected offline directory layout
 │   ├── App.config                # CLR v4 + legacy activation policy
 │   ├── app.manifest              # requireAdministrator manifest
@@ -122,18 +138,18 @@ LegacyLeon/
 
 ## Roadmap (`v1.3+` / `v2.0`)
 
-1. Security & triage tab for air-gapped lab hosts (read-only audit and reversible toggles for SMBv1, AutoRun, Remote Registry, persistence entries, and unexpected Root CAs).
+1. Security & triage tab for air-gapped lab hosts (SMBv1, AutoRun, Remote Registry, persistence entries, unexpected Root CA audit with reversible toggles).
 2. Centralized `BackupManager` snapshot/restore view covering registry, DNS, ClearType, `.sst` imports, and `Packages.xml` backups.
-3. PCI Hardware ID (`VEN_`/`DEV_`) and driver readiness inspector for matching offline driver packs on bare-metal XP/Vista installs.
+3. PCI Hardware ID (`VEN_`/`DEV_`) and offline driver readiness inspector for bare-metal XP/Vista installs.
 4. SSD 4K partition alignment check and safe legacy storage guidance.
-5. Unattended CLI profile runner for scripted VM and lab provisioning using the existing `PackageInstaller` validation chain.
-6. Per-game DirectDraw / Glide wrapper deployment (`dgVoodoo2` / `DDrawCompat` style) reusing `GameAudioCompatManager`'s PE header verification and rollback pattern.
-7. Real hardware and VM verification matrix across clean Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`).
+5. Unattended CLI profile runner for scripted VM and lab provisioning via the existing `PackageInstaller` validation chain.
+6. Per-game DirectDraw / Glide wrapper deployment (`dgVoodoo2` / `DDrawCompat` style) reusing `GameAudioCompatManager`'s PE matching and rollback pattern.
+7. Bare-metal and VM verification matrix across clean Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`).
 
 ---
 
 ## Third-Party Notices & License
 
-External installers, updates, and runtimes referenced by LegacyLeon are governed by their respective vendor licenses and are not redistributed in this repository. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md).
+External installers, updates, and runtimes referenced by LegacyLeon remain governed by their respective vendor licenses and are not redistributed in this repository. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md).
 
 LegacyLeon's own source code is released under the [MIT License](LICENSE).

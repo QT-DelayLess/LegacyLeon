@@ -78,6 +78,31 @@ jobs:
             throw "Missing useLegacyV2RuntimeActivationPolicy=true in LegacyLeon.exe.config"
           }
 
+          # 5. Verify PackageCatalog still loads strictly 14 catalog packages with CompanionTools present
+          $catType = $asm.GetType('LegacyLeon.Modules.PackageCatalog')
+          $catType.GetMethod('ReloadCatalog').Invoke($null, $null) | Out-Null
+          $pkgCount = $catType.GetMethod('GetAllPackages').Invoke($null, $null).Count
+          Write-Host "PackageCatalog count: $pkgCount"
+          if ($pkgCount -ne 14) {
+            throw "Expected 14 catalog packages in Packages.xml, got $pkgCount"
+          }
+
+      - name: Verify LegacyLeon-PORT script syntax and dry-run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'LegacyLeon-PORT.ps1').Path, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "LegacyLeon-PORT.ps1 has $($errors.Count) syntax error(s)"
+          }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'LegacyLeon-PORT.ps1' -Profile all -DryRun -NoPause
+          if ($LASTEXITCODE -ne 0) {
+            throw "LegacyLeon-PORT.ps1 dry-run exited with code $LASTEXITCODE"
+          }
+
       - name: Stage portable package
         shell: pwsh
         run: |
@@ -85,6 +110,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$stage/tools/packages" | Out-Null
           Copy-Item 'LegacyLeon/bin/Release/LegacyLeon.exe' "$stage/"
           Copy-Item 'LegacyLeon/bin/Release/LegacyLeon.exe.config' "$stage/"
+          Copy-Item 'LegacyLeon-PORT.ps1' "$stage/"
+          Copy-Item 'LegacyLeon-PORT.cmd' "$stage/"
           Copy-Item 'LegacyLeon/tools/README.md' "$stage/tools/"
           Copy-Item 'LegacyLeon/tools/packages/Packages.xml' "$stage/tools/packages/"
           Copy-Item 'LICENSE' "$stage/"

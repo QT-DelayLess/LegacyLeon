@@ -1,6 +1,22 @@
 # LegacyLeon — Offline Tools & Package Directory (`tools/`)
 
-This directory holds optional offline installers, redistributables, and the XML package manifest used by LegacyLeon. LegacyLeon never bundles proprietary Microsoft binaries, leaked themes, or non-redistributable freeware in the repository.
+This directory holds optional offline installers, redistributables, `.sst` trust stores, and the XML package manifest used by LegacyLeon. No proprietary Microsoft binaries, leaked themes, or non-redistributable freeware are committed to the repository.
+
+## Automated USB Preparation (`LegacyLeon-PORT`)
+
+On a modern Windows 10/11 PC (built-in PowerShell 5.1+, zero external dependencies), run `LegacyLeon-PORT.cmd` or:
+
+```powershell
+# Preview official upstream URLs and target paths without downloading
+.\LegacyLeon-PORT.ps1 -Profile all -DryRun
+
+# Build a profile directly into a USB drive's tools\ folder
+.\LegacyLeon-PORT.ps1 -Profile minimal -OutputDir E:\LegacyLeon\tools
+.\LegacyLeon-PORT.ps1 -Profile gaming  -OutputDir E:\LegacyLeon\tools
+.\LegacyLeon-PORT.ps1 -Profile all     -OutputDir E:\LegacyLeon\tools
+```
+
+`LegacyLeon-PORT` reads `tools\packages\Packages.xml` as its single source of truth, pulls directly from official upstream vendors, verifies `SHA-256` and `Get-AuthenticodeSignature`, updates `Packages.xml` only on bulk confirmation (creating `Packages.xml.bak` first), and prints a consolidated list of browser-only downloads (Microsoft Update Catalog, Cloudflare-protected links, IrfanView, VC++, DSOAL).
 
 ## Central Package Manifest & Integrity Policy
 
@@ -21,6 +37,8 @@ LegacyLeon refuses to execute catalog-managed packages with missing files, empty
 tools/
 ├── packages/
 │   └── Packages.xml
+├── certs/
+│   └── WindowsRoot.sst                   (Generated via certutil -generateSSTFromWU)
 ├── rootsupd.exe                          (Microsoft Root Certificates Update, optional)
 ├── LegacyUpdate.exe                      (or LegacyUpdateSetup.exe from legacyupdate.net)
 ├── supermium_installer.exe               (Supermium Chromium backport installer)

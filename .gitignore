@@ -40,6 +40,9 @@ tools/**/*.rar
 tools/**/*.sys
 tools/**/*.inf
 tools/**/*.msstyles
+tools/**/*.sst
+tools/**/*.bak
+tools/**/*.part
 LegacyLeon/tools/**/*.exe
 LegacyLeon/tools/**/*.msi
 LegacyLeon/tools/**/*.msu
@@ -52,6 +55,9 @@ LegacyLeon/tools/**/*.rar
 LegacyLeon/tools/**/*.sys
 LegacyLeon/tools/**/*.inf
 LegacyLeon/tools/**/*.msstyles
+LegacyLeon/tools/**/*.sst
+LegacyLeon/tools/**/*.bak
+LegacyLeon/tools/**/*.part
 
 # Keep manifest and documentation tracked
 !LegacyLeon/tools/packages/Packages.xml
