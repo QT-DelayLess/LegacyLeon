@@ -223,10 +223,107 @@ namespace LegacyLeon.Modules
 
             if (!string.IsNullOrEmpty(rootsupdPath) && File.Exists(rootsupdPath))
             {
-                string tempDir = Path.Combine(Path.GetTempPath(), "rootsupd_ext");
+                string tempDir = Path.Combine(Path.GetTempPath(), "rootsupd_ext_" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 Directory.CreateDirectory(tempDir);
-                string args = $"/Q /C /T:\"{tempDir}\" /R:N";
-                return ProcessRunner.ExecuteTool(rootsupdPath, args, "Microsoft Root Certificates Update (rootsupd.exe)", logger);
+                try
+                {
+                    // Extract first so we can explicitly invoke updroots.exe or import extracted .sst stores
+                    string extractArgs = $"/Q /C /T:\"{tempDir}\"";
+                    bool extracted = ProcessRunner.ExecuteTool(rootsupdPath, extractArgs, "Microsoft Root Certificates Extraction (rootsupd.exe)", logger);
+                    if (!extracted)
+                    {
+                        logger("[HATA] rootsupd.exe içeriği çıkarılamadı; sertifikalar güncellenmedi.", LogLevel.Error);
+                        return false;
+                    }
+
+                    string updrootsExe = Path.Combine(tempDir, "updroots.exe");
+                    string[] knownSst = { "authroots.sst", "updroots.sst", "roots.sst", "delroots.sst" };
+                    var existingSsts = new List<string>();
+                    foreach (string s in knownSst)
+                    {
+                        string p = Path.Combine(tempDir, s);
+                        if (File.Exists(p)) existingSsts.Add(s);
+                    }
+
+                    if (File.Exists(updrootsExe) && existingSsts.Count > 0)
+                    {
+                        int applied = 0;
+                        bool anyFailed = false;
+                        foreach (string sstName in existingSsts)
+                        {
+                            string sstPath = Path.Combine(tempDir, sstName);
+                            string updArgs = sstName.Equals("roots.sst", StringComparison.OrdinalIgnoreCase)
+                                ? $"-l \"{sstPath}\""
+                                : sstName.Equals("delroots.sst", StringComparison.OrdinalIgnoreCase)
+                                    ? $"-d \"{sstPath}\""
+                                    : $"\"{sstPath}\"";
+
+                            if (ProcessRunner.ExecuteTool(updrootsExe, updArgs, $"updroots.exe ({sstName})", logger))
+                            {
+                                applied++;
+                            }
+                            else
+                            {
+                                anyFailed = true;
+                            }
+                        }
+
+                        if (applied > 0 && !anyFailed)
+                        {
+                            logger($"[BAŞARILI] rootsupd.exe içinden {applied} sertifika deposu updroots.exe ile uygulandı.", LogLevel.Success);
+                            return true;
+                        }
+
+                        logger($"[UYARI] updroots.exe işlemi kısmen veya tamamen başarısız oldu (Uygulanan: {applied}/{existingSsts.Count}).", LogLevel.Warning);
+                        return false;
+                    }
+
+                    string[] anySstFiles = Directory.GetFiles(tempDir, "*.sst", SearchOption.TopDirectoryOnly);
+                    if (anySstFiles.Length > 0)
+                    {
+                        int totalAdded = 0;
+                        X509Store rootStore = null;
+                        try
+                        {
+                            rootStore = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+                            rootStore.Open(OpenFlags.ReadWrite);
+                            foreach (string sstFile in anySstFiles)
+                            {
+                                var coll = new X509Certificate2Collection();
+                                coll.Import(sstFile);
+                                foreach (X509Certificate2 cert in coll)
+                                {
+                                    rootStore.Add(cert);
+                                    totalAdded++;
+                                }
+                            }
+                            logger($"[BAŞARILI] Çıkarılan .sst dosyalarından {totalAdded} sertifika LocalMachine\\Root deposuna aktarıldı.", LogLevel.Success);
+                            return totalAdded > 0;
+                        }
+                        finally
+                        {
+                            rootStore?.Close();
+                        }
+                    }
+
+                    // Fallback: run package directly without /C if it is a self-installing wrapper
+                    logger("[BİLGİ] Çıkarılan klasörde updroots.exe veya .sst bulunamadı; rootsupd.exe doğrudan /Q /R:N ile çalıştırılıyor...", LogLevel.Info);
+                    return ProcessRunner.ExecuteTool(rootsupdPath, "/Q /R:N", "Microsoft Root Certificates Update (rootsupd.exe)", logger);
+                }
+                catch (Exception ex)
+                {
+                    logger($"[HATA] rootsupd.exe uygulanırken hata oluştu: {ex.Message}", LogLevel.Error);
+                    return false;
+                }
+                finally
+                {
+                    try
+                    {
+                        if (Directory.Exists(tempDir))
+                            Directory.Delete(tempDir, true);
+                    }
+                    catch { }
+                }
             }
             else
             {

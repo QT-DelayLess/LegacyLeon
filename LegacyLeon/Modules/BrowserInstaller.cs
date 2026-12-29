@@ -390,8 +390,46 @@ namespace LegacyLeon.Modules
 
             if (!string.IsNullOrEmpty(binaryPath) && File.Exists(binaryPath))
             {
-                logger($"[MYPAL] Mypal 68 ikili dosyası bulundu: '{binaryPath}'. Başlatılıyor...", LogLevel.Info);
-                return ProcessRunner.ExecuteTool(binaryPath, "", "Mypal 68 Tarayıcı Kurulumu", logger, progress);
+                string fileName = Path.GetFileName(binaryPath);
+                if (fileName.Equals("mypal.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    ushort machine;
+                    string peError;
+                    if (!ProcessRunner.ValidatePeBinaryArchitecture(binaryPath, false, out machine, out peError))
+                    {
+                        logger($"[HATA] '{fileName}' doğrulanamadı: {peError}", LogLevel.Error);
+                        return false;
+                    }
+
+                    string sha256 = ProcessRunner.ComputeFileSha256(binaryPath);
+                    if (!string.IsNullOrEmpty(sha256))
+                    {
+                        logger($"[BÜTÜNLÜK] {fileName} SHA-256: {sha256}", LogLevel.Info);
+                    }
+
+                    logger($"[MYPAL] Taşınabilir Mypal bulundu: '{binaryPath}'. LegacyLeon'u kilitlemeden bağımsız başlatılıyor...", LogLevel.Info);
+                    try
+                    {
+                        var psi = new ProcessStartInfo
+                        {
+                            FileName = binaryPath,
+                            WorkingDirectory = Path.GetDirectoryName(binaryPath),
+                            UseShellExecute = true
+                        };
+                        Process.Start(psi);
+                        progress?.Invoke(100);
+                        logger("[BAŞARILI] Mypal bağımsız süreç olarak başlatıldı.", LogLevel.Success);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        logger($"[HATA] Mypal başlatılamadı: {ex.Message}", LogLevel.Error);
+                        return false;
+                    }
+                }
+
+                logger($"[MYPAL] Mypal kurulum paketi bulundu: '{binaryPath}'. Başlatılıyor...", LogLevel.Info);
+                return ProcessRunner.ExecuteTool(binaryPath, "", "Mypal Tarayıcı Kurulumu", logger, progress);
             }
             else
             {

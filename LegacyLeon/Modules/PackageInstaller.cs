@@ -151,20 +151,23 @@ namespace LegacyLeon.Modules
 
         private static string DescribeWinVerifyTrustError(int status)
         {
+            const string rootAndSha2Hint =
+                " (İpucu: Önce Tab 1'den 'WindowsRoot.sst' içe aktarın ve işletim sisteminde SHA-2 kod imzalama güncellemesinin [Vista: KB4474419 / XP: KB968730-KB4471997] yüklü olduğunu kontrol edin.)";
+
             switch (status)
             {
                 case TRUST_E_NOSIGNATURE:
-                    return $"Dosyada geçerli bir Authenticode imzası yok (TRUST_E_NOSIGNATURE, 0x{status:X8}).";
+                    return $"Dosyada geçerli bir Authenticode imzası yok (TRUST_E_NOSIGNATURE, 0x{status:X8}).{rootAndSha2Hint}";
                 case TRUST_E_BAD_DIGEST:
                     return $"Dosya bütünlük özeti bozulmuş veya dosya değiştirilmiş (TRUST_E_BAD_DIGEST, 0x{status:X8}).";
                 case TRUST_E_CERT_SIGNATURE:
-                    return $"Sertifika imzası doğrulanamadı (TRUST_E_CERT_SIGNATURE, 0x{status:X8}).";
+                    return $"Sertifika imzası doğrulanamadı (TRUST_E_CERT_SIGNATURE, 0x{status:X8}).{rootAndSha2Hint}";
                 case TRUST_E_EXPLICIT_DISTRUST:
                     return $"Yayıncı sertifikası sistem tarafından açıkça engellenmiş (TRUST_E_EXPLICIT_DISTRUST, 0x{status:X8}).";
                 case TRUST_E_SUBJECT_NOT_TRUSTED:
                     return $"İmza sahibi sistem tarafından güvenilir kabul edilmiyor (TRUST_E_SUBJECT_NOT_TRUSTED, 0x{status:X8}).";
                 case CERT_E_UNTRUSTEDROOT:
-                    return $"Kök sertifika güvenilir değil veya kendinden imzalı (CERT_E_UNTRUSTEDROOT, 0x{status:X8}).";
+                    return $"Kök sertifika güvenilir değil veya kendinden imzalı (CERT_E_UNTRUSTEDROOT, 0x{status:X8}).{rootAndSha2Hint}";
                 case CERT_E_UNTRUSTEDTESTROOT:
                     return $"Test kök sertifikası güvenilir değil (CERT_E_UNTRUSTEDTESTROOT, 0x{status:X8}).";
                 case CERT_E_EXPIRED:
@@ -172,7 +175,7 @@ namespace LegacyLeon.Modules
                 case CERT_E_REVOKED:
                     return $"İmza sertifikası yayıncı/CA tarafından iptal edilmiş (CERT_E_REVOKED, 0x{status:X8}).";
                 case CERT_E_CHAINING:
-                    return $"Sertifika güven zinciri kurulamadı (CERT_E_CHAINING, 0x{status:X8}).";
+                    return $"Sertifika güven zinciri kurulamadı (CERT_E_CHAINING, 0x{status:X8}).{rootAndSha2Hint}";
                 default:
                     return $"WinVerifyTrust doğrulaması başarısız (0x{status:X8}).";
             }
@@ -225,6 +228,28 @@ namespace LegacyLeon.Modules
             out bool revocationOfflineWarning,
             out string warningDetail)
         {
+            return VerifyAuthenticodeSignature(
+                filePath,
+                out signerSubject,
+                out errorDetail,
+                out revocationOfflineWarning,
+                out warningDetail,
+                cacheOnlyRevocation: false);
+        }
+
+        /// <summary>
+        /// Strictly verifies a binary's Authenticode signature and certificate chain via WinVerifyTrust.
+        /// When cacheOnlyRevocation is true (passive UI scan), Pass 1 uses WTD_CACHE_ONLY_URL_RETRIEVAL
+        /// to prevent long offline CRL timeouts; installation always runs with cacheOnlyRevocation=false.
+        /// </summary>
+        public static bool VerifyAuthenticodeSignature(
+            string filePath,
+            out string signerSubject,
+            out string errorDetail,
+            out bool revocationOfflineWarning,
+            out string warningDetail,
+            bool cacheOnlyRevocation)
+        {
             signerSubject = null;
             errorDetail = null;
             revocationOfflineWarning = false;
@@ -254,11 +279,14 @@ namespace LegacyLeon.Modules
 
             try
             {
-                // Pass 1: Strict full-chain + revocation check
-                int status = RunWinVerifyTrust(
-                    filePath,
-                    WTD_REVOKE_WHOLECHAIN,
-                    WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT);
+                // Pass 1: Strict full-chain + revocation check (cache-only during passive startup scan)
+                uint pass1Flags = WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT;
+                if (cacheOnlyRevocation)
+                {
+                    pass1Flags |= WTD_CACHE_ONLY_URL_RETRIEVAL;
+                }
+
+                int status = RunWinVerifyTrust(filePath, WTD_REVOKE_WHOLECHAIN, pass1Flags);
 
                 if (status == ERROR_SUCCESS)
                 {
@@ -357,7 +385,8 @@ namespace LegacyLeon.Modules
         public static PackageValidationResult ValidatePackage(
             PackageManifestEntry entry,
             BrowserInstaller.SystemSpecs specs,
-            Func<bool> customAlreadyInstalledCheck = null)
+            Func<bool> customAlreadyInstalledCheck = null,
+            bool isPassiveScan = true)
         {
             var result = new PackageValidationResult
             {
@@ -502,14 +531,14 @@ namespace LegacyLeon.Modules
                 return result;
             }
 
-            // 10. Verify Authenticode signature when required
+            // 10. Verify Authenticode signature when required (cache-only during passive startup scan)
             if (entry.SignatureRequired)
             {
                 string signer;
                 string sigErr;
                 bool revOffline;
                 string sigWarn;
-                if (!VerifyAuthenticodeSignature(resolvedPath, out signer, out sigErr, out revOffline, out sigWarn))
+                if (!VerifyAuthenticodeSignature(resolvedPath, out signer, out sigErr, out revOffline, out sigWarn, cacheOnlyRevocation: isPassiveScan))
                 {
                     result.Status = PackageStatus.InvalidSignature;
                     result.Message = $"Dijital imza doğrulaması başarısız ({entry.FileName}): {sigErr}";
@@ -636,6 +665,23 @@ namespace LegacyLeon.Modules
             }
 
             string filePath = validation.ResolvedFilePath;
+
+            // Re-run full Pass 1 Authenticode + revocation verification immediately before execution
+            if (entry.SignatureRequired)
+            {
+                string execSigner;
+                string execSigErr;
+                bool execRevOffline;
+                string execSigWarn;
+                if (!VerifyAuthenticodeSignature(filePath, out execSigner, out execSigErr, out execRevOffline, out execSigWarn, cacheOnlyRevocation: false))
+                {
+                    logger($"[İMZA ENGELİ] Kurulum öncesi tam Authenticode doğrulaması başarısız ({entry.FileName}): {execSigErr}", LogLevel.Error);
+                    return PackageStatus.InvalidSignature;
+                }
+                validation.SignerSubject = execSigner;
+                validation.SignatureWarning = execRevOffline ? execSigWarn : null;
+            }
+
             string argsToUse = customArguments != null ? customArguments : (entry.Arguments ?? string.Empty);
 
             string exeToRun = filePath;

@@ -187,10 +187,16 @@ namespace LegacyLeon.Modules
                 string safeName = backupPrefix.Replace("\\", "_").Replace("/", "_").Replace(" ", "_");
                 string backupFile = Path.Combine(BackupsDirectory, $"{safeName}_{timestamp}.reg");
 
+                // Windows XP reg.exe (v3.0) does not support /y; delete any existing target first.
+                if (File.Exists(backupFile))
+                {
+                    File.Delete(backupFile);
+                }
+
                 var psi = new ProcessStartInfo
                 {
                     FileName = "reg.exe",
-                    Arguments = $"export \"{fullKeyPath}\" \"{backupFile}\" /y",
+                    Arguments = $"export \"{fullKeyPath}\" \"{backupFile}\"",
                     UseShellExecute = false,
                     RedirectStandardOutput = false,
                     RedirectStandardError = false,

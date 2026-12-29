@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace LegacyLeon.Modules
@@ -184,6 +185,15 @@ namespace LegacyLeon.Modules
                 if (!validSignature)
                 {
                     logger($"[HATA] '{info.Name}' içerisinde geçerli bir Windows sürücü imzası ($WINDOWS NT$ veya $CHICAGO$) bulunamadı.", LogLevel.Error);
+                    return false;
+                }
+
+                // Require an explicit [DefaultInstall] section; otherwise SetupAPI silently does nothing on PnP INFs
+                if (!Regex.IsMatch(content, @"(?im)^\s*\[DefaultInstall(\.NT(x86|amd64)?)?\]\s*$"))
+                {
+                    logger($"[ENGEL / PnP SÜRÜCÜ] '{info.Name}' içerisinde [DefaultInstall] bölümü bulunamadı.", LogLevel.Error);
+                    logger("rundll32 setupapi,InstallHinfSection DefaultInstall komutu PnP donanım INF'lerinde hiçbir şey kurmadan ExitCode=0 döner ve AHCI geçişinde 0x0000007B mavi ekranına yol açabilir.", LogLevel.Warning);
+                    logger($"Çözüm: Bu sürücüyü Aygıt Yöneticisi ('Disketi Var') üzerinden veya Vista+ sistemlerde 'pnputil -i -a \"{infFilePath}\"' komutuyla kurun.", LogLevel.Info);
                     return false;
                 }
 
