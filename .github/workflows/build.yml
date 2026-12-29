@@ -78,13 +78,13 @@ jobs:
             throw "Missing useLegacyV2RuntimeActivationPolicy=true in LegacyLeon.exe.config"
           }
 
-          # 5. Verify PackageCatalog still loads strictly 14 catalog packages with CompanionTools present
+          # 5. Verify PackageCatalog loads all 18 catalog packages with CompanionTools present
           $catType = $asm.GetType('LegacyLeon.Modules.PackageCatalog')
           $catType.GetMethod('ReloadCatalog').Invoke($null, $null) | Out-Null
           $pkgCount = $catType.GetMethod('GetAllPackages').Invoke($null, $null).Count
           Write-Host "PackageCatalog count: $pkgCount"
-          if ($pkgCount -ne 14) {
-            throw "Expected 14 catalog packages in Packages.xml, got $pkgCount"
+          if ($pkgCount -ne 18) {
+            throw "Expected 18 catalog packages in Packages.xml, got $pkgCount"
           }
 
       - name: Verify LegacyLeon-PORT script syntax and dry-run

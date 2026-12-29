@@ -70,10 +70,15 @@ namespace LegacyLeon
         private CheckBox _chkIrfanAssoc;
         private Label _lblDsoalDesc;
 
-        // Tab 4 read-only PCI missing-driver inspector UI references
+        // Tab 4 read-only PCI missing-driver inspector & Vista usability UI references
         private FlowLayoutPanel _flowTab4;
         private Label _lblPciInspectorDesc;
         private TextBox _txtMissingPciDevices;
+        private Label _lblVistaTweaksDesc;
+        private AeroButton _btnToggleSysMain;
+        private AeroButton _btnToggleWSearch;
+        private AeroButton _btnToggleSidebar;
+        private VistaUsabilityStatusInfo _vistaUsabilityState;
 
         // Tab 5 visual modernization UI references
         private FlowLayoutPanel _flowTab5;
@@ -221,7 +226,10 @@ namespace LegacyLeon
         {
             _systemSpecs = BrowserInstaller.InspectSystem();
             string bitness = _systemSpecs.Is64Bit ? "x64" : "x86";
-            lblOsBadge.Text = $"[OS] {_systemSpecs.OsName} {bitness}";
+            string buildTag = _systemSpecs.IsWindowsVista && _systemSpecs.OsVersion != null
+                ? $" (Build {_systemSpecs.OsVersion.Build})"
+                : string.Empty;
+            lblOsBadge.Text = $"[OS] {_systemSpecs.OsName} {bitness}{buildTag}";
         }
 
         #region Responsive Layout & Dynamic Card Sizing
@@ -585,6 +593,7 @@ namespace LegacyLeon
             public Tls12StatusInfo Tls12Status;
             public Sha2CodeSigningStatusInfo Sha2Status;
             public List<PciMissingDeviceInfo> MissingPciDevices;
+            public VistaUsabilityStatusInfo VistaUsability;
             public bool IsPosReadyApplied;
             public ClockStatusInfo ClockStatus;
         }
@@ -619,6 +628,7 @@ namespace LegacyLeon
                         Tls12Status = CertManager.EvaluateTls12Status(),
                         Sha2Status = CertManager.EvaluateSha2CodeSigningStatus(),
                         MissingPciDevices = KernelTweaks.ScanMissingPciDrivers(),
+                        VistaUsability = KernelTweaks.InspectVistaUsabilityState(),
                         IsPosReadyApplied = CertManager.IsPosReadyApplied(),
                         ClockStatus = SystemTimeManager.EvaluateClockStatus()
                     };
@@ -758,6 +768,11 @@ namespace LegacyLeon
                 if (bundle.MissingPciDevices != null)
                 {
                     ApplyMissingPciDevicesToUi(bundle.MissingPciDevices);
+                }
+
+                if (bundle.VistaUsability != null)
+                {
+                    ApplyVistaUsabilityToUi(bundle.VistaUsability);
                 }
 
                 if (_lblPosDesc != null && !_lblPosDesc.IsDisposed)

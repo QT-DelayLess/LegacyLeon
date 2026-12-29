@@ -834,14 +834,20 @@ namespace LegacyLeon.Modules
 
             if (specs.OsKind == WindowsOsKind.WindowsVista)
             {
+                int vistaBuild = specs.OsVersion != null ? specs.OsVersion.Build : 6002;
                 bool dllOk = wtFvi != null && wtFvi.FileMajorPart == 6 && wtFvi.FileMinorPart == 0 && wtFvi.FileBuildPart >= 6003;
                 bool kbOk = dllOk || IsKbInstalledVistaCbs("KB4474419") || IsKbInstalledWmi("KB4474419");
+                bool kbBlueKeep = IsKbInstalledVistaCbs("KB4499180") || IsKbInstalledWmi("KB4499180");
                 info.IsReady = kbOk;
                 info.StatusBadge = kbOk ? "[SHA-2 HAZIR]" : "[SHA-2 EKSİK]";
+                string buildNote = vistaBuild >= 6003
+                    ? $"Build {vistaBuild} (Server 2008 SP2 SHA-2 rollup)"
+                    : $"Build {vistaBuild} (stok Vista SP2)";
+                string bkNote = kbBlueKeep ? "KB4499180: Kurulu" : "KB4499180: Eksik";
                 info.GuidanceText = kbOk
-                    ? "Windows Vista SP2 üzerinde KB4474419 SHA-2 kod imzalama desteği tespit edildi."
-                    : "Stok Vista SP2 SHA-256 kod imzalarını doğrulayamaz. Server 2008 SP2 uyumlu KB4474419 güncellemesi gereklidir.";
-                info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
+                    ? $"Windows Vista SP2 {buildNote} üzerinde KB4474419 SHA-2 kod imzalama desteği tespit edildi."
+                    : $"Stok Vista SP2 ({buildNote}) SHA-256 kod imzalarını doğrulayamaz. Server 2008 SP2 uyumlu KB4474419 güncellemesi gereklidir.";
+                info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} ({bkNote} | wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
                 return info;
             }
 
@@ -960,6 +966,96 @@ namespace LegacyLeon.Modules
             }
             catch { }
             return false;
+        }
+
+        /// <summary>
+        /// Stops wuauserv and BITS, clears %SystemRoot%\SoftwareDistribution\Download cache to fix
+        /// stuck Windows Update searches on XP/Vista, and restarts both services.
+        /// </summary>
+        public static bool ResetWindowsUpdateCache(Control uiOwner, Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            if (!ProcessRunner.RequireAdministrator("Windows Update Önbellek Sıfırlama", logger))
+                return false;
+
+            string sysRoot = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\WINDOWS";
+            string downloadDir = Path.Combine(sysRoot, @"SoftwareDistribution\Download");
+
+            var confirm = new PackageConfirmationInfo
+            {
+                PackageName = "Windows Update Önbellek Sıfırlama (SoftwareDistribution\\Download)",
+                Version = "XP / Vista",
+                TargetOs = downloadDir,
+                Architecture = "wuauserv + BITS",
+                ChangeSummary =
+                    "Takılan veya sonsuz döngüye giren Windows Update aramalarını düzeltmek için:\r\n" +
+                    "1. wuauserv ve BITS servisleri durdurulacaktır.\r\n" +
+                    "2. SoftwareDistribution\\Download altındaki geçici indirme dosyaları silinecektir.\r\n" +
+                    "3. BITS ve wuauserv servisleri yeniden başlatılacaktır.\r\n\r\n" +
+                    "Yüklü güncelleme geçmişi veya kullanıcı dosyaları silinmez.",
+                RequiresRestart = false,
+                BackupAvailable = false,
+                IsReversible = true
+            };
+
+            if (!PackageInstaller.ConfirmSystemOperation(uiOwner, confirm))
+            {
+                logger("[İPTAL] Kullanıcı Windows Update önbellek sıfırlama işlemini iptal etti.", LogLevel.Info);
+                return false;
+            }
+
+            logger("[WU] wuauserv ve BITS servisleri durduruluyor...", LogLevel.Info);
+            ProcessRunner.ExecuteSystemCommand("net.exe", "stop wuauserv", "Stop wuauserv", logger, 30000);
+            ProcessRunner.ExecuteSystemCommand("net.exe", "stop bits", "Stop BITS", logger, 30000);
+
+            int deletedFiles = 0;
+            int skippedFiles = 0;
+            long freedBytes = 0;
+
+            try
+            {
+                if (Directory.Exists(downloadDir))
+                {
+                    foreach (string file in Directory.GetFiles(downloadDir, "*", SearchOption.AllDirectories))
+                    {
+                        try
+                        {
+                            long len = new FileInfo(file).Length;
+                            File.SetAttributes(file, FileAttributes.Normal);
+                            File.Delete(file);
+                            deletedFiles++;
+                            freedBytes += len;
+                        }
+                        catch
+                        {
+                            skippedFiles++;
+                        }
+                    }
+
+                    foreach (string sub in Directory.GetDirectories(downloadDir))
+                    {
+                        try { Directory.Delete(sub, true); } catch { }
+                    }
+                }
+                else
+                {
+                    Directory.CreateDirectory(downloadDir);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger($"[UYARI] SoftwareDistribution\\Download temizlenirken hata: {ex.Message}", LogLevel.Warning);
+            }
+
+            logger($"[WU] Temizlik tamamlandı: {deletedFiles} dosya silindi ({freedBytes / (1024.0 * 1024.0):N1} MB), atlanan: {skippedFiles}.", LogLevel.Info);
+
+            logger("[WU] BITS ve wuauserv servisleri yeniden başlatılıyor...", LogLevel.Info);
+            ProcessRunner.ExecuteSystemCommand("net.exe", "start bits", "Start BITS", logger, 30000);
+            ProcessRunner.ExecuteSystemCommand("net.exe", "start wuauserv", "Start wuauserv", logger, 30000);
+
+            logger("[BAŞARILI] Windows Update indirme önbelleği sıfırlandı ve servisler başlatıldı.", LogLevel.Success);
+            return true;
         }
 
         /// <summary>

@@ -292,8 +292,8 @@ namespace LegacyLeon
             var btnLaunchLegacyUpdate = new AeroButton
             {
                 Text = "Legacy Update Başlat / İndir",
-                Location = new Point(cardWidth - 244, 46),
-                Size = new Size(230, 34),
+                Location = new Point(cardWidth - 244, 40),
+                Size = new Size(230, 30),
                 IsPrimary = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
@@ -301,6 +301,19 @@ namespace LegacyLeon
                 CertManager.LaunchLegacyUpdate(AppendLog));
             RegisterActionButton(btnLaunchLegacyUpdate, true);
             cardLu.Controls.Add(btnLaunchLegacyUpdate);
+
+            var btnResetWuCache = new AeroButton
+            {
+                Text = "WU Önbelleğini Sıfırla",
+                Location = new Point(cardWidth - 244, 74),
+                Size = new Size(230, 28),
+                IsPrimary = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnResetWuCache.Click += (s, ev) => RunAsync("Windows Update Önbellek Sıfırlama", () =>
+                CertManager.ResetWindowsUpdateCache(this, AppendLog));
+            RegisterActionButton(btnResetWuCache, true);
+            cardLu.Controls.Add(btnResetWuCache);
 
             RecalculateCardLayout(cardLu);
             _flowTab1.Controls.Add(cardLu);

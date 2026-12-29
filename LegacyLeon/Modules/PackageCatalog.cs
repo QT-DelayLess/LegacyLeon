@@ -504,6 +504,102 @@ namespace LegacyLeon.Modules
 
             yield return new PackageManifestEntry
             {
+                Id = "VISTA_KB4474419_X86",
+                Name = "SHA-2 Code Signing Support for Vista SP2 / Server 2008 SP2 x86 (KB4474419)",
+                Version = "KB4474419-v3",
+                Description = "Optional SHA-2 code-signing rollup for 32-bit Vista SP2 (build 6002 -> 6003).",
+                SupportedOs = "WindowsVista",
+                MinServicePack = 2,
+                MaxServicePack = 2,
+                Architecture = "x86",
+                Language = "Any",
+                InstallerType = PackageInstallerType.Msu,
+                FileName = "Windows6.0-KB4474419-v3-x86.msu",
+                RelativePath = @"updates\Vista\Windows6.0-KB4474419-v3-x86.msu",
+                Arguments = "/quiet /norestart",
+                ExpectedExitCodes = new[] { 0, 3010, 2359302 },
+                RequiresReboot = true,
+                MinFileSizeBytes = 5000000,
+                OfficialSourceUrl = "https://www.catalog.update.microsoft.com/Search.aspx?q=KB4474419",
+                Sha256 = string.Empty,
+                SignatureRequired = true,
+                LicenseInfo = "Microsoft Security Update License"
+            };
+
+            yield return new PackageManifestEntry
+            {
+                Id = "VISTA_KB4474419_X64",
+                Name = "SHA-2 Code Signing Support for Vista SP2 / Server 2008 SP2 x64 (KB4474419)",
+                Version = "KB4474419-v3",
+                Description = "Optional SHA-2 code-signing rollup for 64-bit Vista SP2 (build 6002 -> 6003).",
+                SupportedOs = "WindowsVista",
+                MinServicePack = 2,
+                MaxServicePack = 2,
+                Architecture = "x64",
+                Language = "Any",
+                InstallerType = PackageInstallerType.Msu,
+                FileName = "Windows6.0-KB4474419-v3-x64.msu",
+                RelativePath = @"updates\Vista\Windows6.0-KB4474419-v3-x64.msu",
+                Arguments = "/quiet /norestart",
+                ExpectedExitCodes = new[] { 0, 3010, 2359302 },
+                RequiresReboot = true,
+                MinFileSizeBytes = 5000000,
+                OfficialSourceUrl = "https://www.catalog.update.microsoft.com/Search.aspx?q=KB4474419",
+                Sha256 = string.Empty,
+                SignatureRequired = true,
+                LicenseInfo = "Microsoft Security Update License"
+            };
+
+            yield return new PackageManifestEntry
+            {
+                Id = "VISTA_KB4499180_X86",
+                Name = "Security Update for Vista SP2 / Server 2008 SP2 x86 (KB4499180 / BlueKeep)",
+                Version = "KB4499180",
+                Description = "Optional RDP BlueKeep (CVE-2019-0708) security update for 32-bit Vista SP2.",
+                SupportedOs = "WindowsVista",
+                MinServicePack = 2,
+                MaxServicePack = 2,
+                Architecture = "x86",
+                Language = "Any",
+                InstallerType = PackageInstallerType.Msu,
+                FileName = "Windows6.0-KB4499180-x86.msu",
+                RelativePath = @"updates\Vista\Windows6.0-KB4499180-x86.msu",
+                Arguments = "/quiet /norestart",
+                ExpectedExitCodes = new[] { 0, 3010, 2359302 },
+                RequiresReboot = true,
+                MinFileSizeBytes = 500000,
+                OfficialSourceUrl = "https://www.catalog.update.microsoft.com/Search.aspx?q=KB4499180",
+                Sha256 = string.Empty,
+                SignatureRequired = true,
+                LicenseInfo = "Microsoft Security Update License"
+            };
+
+            yield return new PackageManifestEntry
+            {
+                Id = "VISTA_KB4499180_X64",
+                Name = "Security Update for Vista SP2 / Server 2008 SP2 x64 (KB4499180 / BlueKeep)",
+                Version = "KB4499180",
+                Description = "Optional RDP BlueKeep (CVE-2019-0708) security update for 64-bit Vista SP2.",
+                SupportedOs = "WindowsVista",
+                MinServicePack = 2,
+                MaxServicePack = 2,
+                Architecture = "x64",
+                Language = "Any",
+                InstallerType = PackageInstallerType.Msu,
+                FileName = "Windows6.0-KB4499180-x64.msu",
+                RelativePath = @"updates\Vista\Windows6.0-KB4499180-x64.msu",
+                Arguments = "/quiet /norestart",
+                ExpectedExitCodes = new[] { 0, 3010, 2359302 },
+                RequiresReboot = true,
+                MinFileSizeBytes = 500000,
+                OfficialSourceUrl = "https://www.catalog.update.microsoft.com/Search.aspx?q=KB4499180",
+                Sha256 = string.Empty,
+                SignatureRequired = true,
+                LicenseInfo = "Microsoft Security Update License"
+            };
+
+            yield return new PackageManifestEntry
+            {
                 Id = "XP_MSI45_KB942288_X86",
                 Name = "Windows Installer 4.5 Redistributable (KB942288-v3 x86)",
                 Version = "4.5.6001.22159",

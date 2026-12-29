@@ -16,6 +16,20 @@ namespace LegacyLeon.Modules
         public string HardwareIdShort { get; set; }
         public int ErrorCode { get; set; }
         public string ErrorDescription { get; set; }
+        public bool IsUsb3Xhci { get; set; }
+    }
+
+    public class VistaUsabilityStatusInfo
+    {
+        public bool IsVista { get; set; }
+        public bool SysMainExists { get; set; }
+        public bool SysMainDisabled { get; set; }
+        public string SysMainState { get; set; }
+        public bool WSearchExists { get; set; }
+        public bool WSearchDisabled { get; set; }
+        public string WSearchState { get; set; }
+        public bool SidebarDisabled { get; set; }
+        public string SummaryText { get; set; }
     }
 
     /// <summary>
@@ -520,6 +534,7 @@ namespace LegacyLeon.Modules
 
                             string[] hwIds = mo["HardwareID"] as string[];
                             string shortId = ExtractPrimaryHardwareId(hwIds, pnpId);
+                            bool isXhci = IsUsb3XhciDevice(name, pnpId, hwIds);
 
                             list.Add(new PciMissingDeviceInfo
                             {
@@ -527,7 +542,8 @@ namespace LegacyLeon.Modules
                                 PnpDeviceId = pnpId,
                                 HardwareIdShort = shortId,
                                 ErrorCode = errCode,
-                                ErrorDescription = DescribeConfigManagerError(errCode)
+                                ErrorDescription = DescribeConfigManagerError(errCode),
+                                IsUsb3Xhci = isXhci
                             });
                         }
                     }
@@ -587,6 +603,32 @@ namespace LegacyLeon.Modules
             return source;
         }
 
+        public static bool HasMissingUsb3Xhci(List<PciMissingDeviceInfo> devices)
+        {
+            if (devices == null) return false;
+            foreach (var d in devices)
+            {
+                if (d != null && d.IsUsb3Xhci) return true;
+            }
+            return false;
+        }
+
+        private static bool IsUsb3XhciDevice(string name, string pnpId, string[] hardwareIds)
+        {
+            string[] tokens = { "xhci", "usb 3.0", "usb 3.1", "usb3", "cc_0c0330", "extensible host controller" };
+            string combined = (name ?? string.Empty) + " " + (pnpId ?? string.Empty);
+            if (hardwareIds != null && hardwareIds.Length > 0)
+            {
+                combined += " " + string.Join(" ", hardwareIds);
+            }
+            foreach (string t in tokens)
+            {
+                if (combined.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
         private static string DescribeConfigManagerError(int code)
         {
             switch (code)
@@ -599,6 +641,183 @@ namespace LegacyLeon.Modules
                 case 31: return "Sürücü yüklenemedi (Kod 31)";
                 case 43: return "Aygıt sorun bildirdi (Kod 43)";
                 default: return $"Aygıt Hatası (Kod {code})";
+            }
+        }
+
+        #endregion
+
+        #region Vista Fluidity & RAM Usability Tweaks (Strictly Vista Only, Reversible)
+
+        public static VistaUsabilityStatusInfo InspectVistaUsabilityState()
+        {
+            var specs = BrowserInstaller.InspectSystem();
+            var info = new VistaUsabilityStatusInfo
+            {
+                IsVista = specs.IsWindowsVista,
+                SysMainState = "Mevcut Değil",
+                WSearchState = "Mevcut Değil"
+            };
+
+            if (!specs.IsWindowsVista)
+            {
+                info.SummaryText =
+                    $"[DEVRE DIŞI] Bu ayarlar yalnızca Windows Vista (SP1/SP2) içindir (Mevcut: {specs.OsName}).";
+                return info;
+            }
+
+            info.SysMainExists = ReadServiceStartDisabled("SysMain", out bool sysMainDis, out string sysMainText);
+            info.SysMainDisabled = sysMainDis;
+            info.SysMainState = sysMainText;
+
+            info.WSearchExists = ReadServiceStartDisabled("WSearch", out bool wsearchDis, out string wsearchText);
+            info.WSearchDisabled = wsearchDis;
+            info.WSearchState = wsearchText;
+
+            try
+            {
+                using (var pol = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Windows\Sidebar", false))
+                {
+                    if (pol != null)
+                    {
+                        object v = pol.GetValue("TurnOffSidebar");
+                        info.SidebarDisabled = v is int && (int)v == 1;
+                    }
+                }
+            }
+            catch { }
+
+            info.SummaryText =
+                $"Durum — SuperFetch (SysMain): {info.SysMainState} | Arama İndeksleme (WSearch): {info.WSearchState} | " +
+                $"Sidebar: {(info.SidebarDisabled ? "Kapalı" : "Açık")}\r\n" +
+                "Düşük RAM'li / SSD'li Vista makinelerinde disk ve bellek yükünü azaltır. Tüm değişiklikler yedeklenir ve geri alınabilir.";
+            return info;
+        }
+
+        private static bool ReadServiceStartDisabled(string serviceName, out bool isDisabled, out string stateLabel)
+        {
+            isDisabled = false;
+            stateLabel = "Mevcut Değil";
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{serviceName}", false))
+                {
+                    if (key == null) return false;
+                    object start = key.GetValue("Start");
+                    if (start is int s)
+                    {
+                        if (s == 4) { isDisabled = true; stateLabel = "Devre Dışı"; }
+                        else if (s == 2) stateLabel = "Otomatik";
+                        else if (s == 3) stateLabel = "Elle";
+                        else stateLabel = $"Start={s}";
+                        return true;
+                    }
+                    stateLabel = "Kayıtlı";
+                    return true;
+                }
+            }
+            catch
+            {
+                stateLabel = "Okunamadı";
+                return false;
+            }
+        }
+
+        public static bool SetVistaServiceDisabled(
+            System.Windows.Forms.Control uiOwner,
+            string serviceName,
+            string friendlyName,
+            bool disable,
+            Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            var specs = BrowserInstaller.InspectSystem();
+            if (!specs.IsWindowsVista)
+            {
+                logger($"[HATA] '{friendlyName}' ayarı yalnızca Windows Vista sistemlerde kullanılabilir.", LogLevel.Error);
+                return false;
+            }
+
+            if (!ProcessRunner.RequireAdministrator($"{friendlyName} ({serviceName})", logger))
+                return false;
+
+            string actionLabel = disable ? "Devre Dışı Bırak" : "Yeniden Etkinleştir (Otomatik)";
+            var confirm = new PackageConfirmationInfo
+            {
+                PackageName = $"Vista Servis Ayarı: {friendlyName} ({serviceName})",
+                Version = actionLabel,
+                TargetOs = $"{specs.OsName} ({specs.ServicePack})",
+                Architecture = "sc.exe / net.exe",
+                ChangeSummary = $"'{serviceName}' servisi yedeklenerek '{actionLabel}' olarak yapılandırılacaktır.",
+                RequiresRestart = false,
+                BackupAvailable = true,
+                IsReversible = true
+            };
+
+            if (!PackageInstaller.ConfirmSystemOperation(uiOwner, confirm))
+            {
+                logger($"[İPTAL] '{friendlyName}' değişikliği iptal edildi.", LogLevel.Info);
+                return false;
+            }
+
+            ProcessRunner.BackupRegistryKey($@"HKLM\SYSTEM\CurrentControlSet\Services\{serviceName}", $"vista_svc_{serviceName}", logger);
+            string startMode = disable ? "disabled" : "auto";
+            bool cfgOk = ProcessRunner.ExecuteSystemCommand("sc.exe", $"config {serviceName} start= {startMode}", $"{serviceName} start={startMode}", logger, 30000);
+            ProcessRunner.ExecuteSystemCommand("net.exe", $"{(disable ? "stop" : "start")} {serviceName}", $"{(disable ? "Stop" : "Start")} {serviceName}", logger, 30000);
+            return cfgOk;
+        }
+
+        public static bool SetVistaSidebarDisabled(
+            System.Windows.Forms.Control uiOwner,
+            bool disable,
+            Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            var specs = BrowserInstaller.InspectSystem();
+            if (!specs.IsWindowsVista)
+            {
+                logger("[HATA] Windows Sidebar ayarı yalnızca Windows Vista sistemlerde kullanılabilir.", LogLevel.Error);
+                return false;
+            }
+
+            if (!ProcessRunner.RequireAdministrator("Windows Vista Sidebar Ayarı", logger))
+                return false;
+
+            string actionLabel = disable ? "Başlangıçta Kapat (TurnOffSidebar=1)" : "Yeniden Etkinleştir (TurnOffSidebar=0)";
+            var confirm = new PackageConfirmationInfo
+            {
+                PackageName = "Windows Vista Sidebar",
+                Version = actionLabel,
+                TargetOs = $"{specs.OsName} ({specs.ServicePack})",
+                Architecture = "HKCU Policies\\Windows\\Sidebar",
+                ChangeSummary = $"Windows Sidebar ilkesi yedeklenerek '{actionLabel}' olarak ayarlanacaktır.",
+                RequiresRestart = false,
+                BackupAvailable = true,
+                IsReversible = true
+            };
+
+            if (!PackageInstaller.ConfirmSystemOperation(uiOwner, confirm))
+            {
+                logger("[İPTAL] Sidebar ayarı iptal edildi.", LogLevel.Info);
+                return false;
+            }
+
+            try
+            {
+                ProcessRunner.BackupRegistryKey(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Windows\Sidebar", "vista_sidebar_policy", logger);
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Windows\Sidebar"))
+                {
+                    if (key == null) return false;
+                    key.SetValue("TurnOffSidebar", disable ? 1 : 0, RegistryValueKind.DWord);
+                }
+                logger($"[BAŞARILI] Windows Sidebar ayarı güncellendi ({actionLabel}).", LogLevel.Success);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] Sidebar ayarı güncellenemedi: {ex.Message}", LogLevel.Error);
+                return false;
             }
         }
 

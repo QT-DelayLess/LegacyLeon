@@ -259,6 +259,87 @@ namespace LegacyLeon
             RecalculateCardLayout(cardVistaExk);
             _flowTab4.Controls.Add(cardVistaExk);
 
+            // Card 3b: Vista Fluidity & RAM Tweaks (Strictly Vista Only, Reversible)
+            bool isVista = _systemSpecs.IsWindowsVista;
+            var cardVistaTweaks = new AeroCard
+            {
+                Width = cardWidth,
+                Height = 148,
+                Title = "Windows Vista Akıcılık & RAM Ayarları (Yalnızca Vista — Geri Alınabilir)",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _lblVistaTweaksDesc = CreateCardDescriptionLabel(
+                cardWidth,
+                isVista
+                    ? "Durum kontrol ediliyor...\r\nSuperFetch (SysMain), Arama İndeksleme (WSearch) ve Windows Sidebar için yedekli ve geri alınabilir anahtarlar."
+                    : $"[DEVRE DIŞI] Bu ayarlar yalnızca Windows Vista (SP1/SP2) içindir (Mevcut: {_systemSpecs.OsName}).",
+                hasRightButtons: false);
+            cardVistaTweaks.Controls.Add(_lblVistaTweaksDesc);
+
+            _btnToggleSysMain = new AeroButton
+            {
+                Text = "SysMain (SuperFetch)",
+                Location = new Point(16, 102),
+                Size = new Size(175, 30),
+                IsPrimary = false
+            };
+            _btnToggleSysMain.Click += (s, ev) =>
+            {
+                bool disable = _vistaUsabilityState == null || !_vistaUsabilityState.SysMainDisabled;
+                RunAsync("Vista SysMain (SuperFetch) Ayarı", () =>
+                {
+                    bool ok = KernelTweaks.SetVistaServiceDisabled(this, "SysMain", "SuperFetch", disable, AppendLog);
+                    StartRuntimeScanAsync();
+                    return ok;
+                });
+            };
+            RegisterActionButton(_btnToggleSysMain, isVista);
+            cardVistaTweaks.Controls.Add(_btnToggleSysMain);
+
+            _btnToggleWSearch = new AeroButton
+            {
+                Text = "WSearch (İndeksleme)",
+                Location = new Point(197, 102),
+                Size = new Size(175, 30),
+                IsPrimary = false
+            };
+            _btnToggleWSearch.Click += (s, ev) =>
+            {
+                bool disable = _vistaUsabilityState == null || !_vistaUsabilityState.WSearchDisabled;
+                RunAsync("Vista WSearch (İndeksleme) Ayarı", () =>
+                {
+                    bool ok = KernelTweaks.SetVistaServiceDisabled(this, "WSearch", "Windows Search", disable, AppendLog);
+                    StartRuntimeScanAsync();
+                    return ok;
+                });
+            };
+            RegisterActionButton(_btnToggleWSearch, isVista);
+            cardVistaTweaks.Controls.Add(_btnToggleWSearch);
+
+            _btnToggleSidebar = new AeroButton
+            {
+                Text = "Windows Sidebar",
+                Location = new Point(378, 102),
+                Size = new Size(160, 30),
+                IsPrimary = false
+            };
+            _btnToggleSidebar.Click += (s, ev) =>
+            {
+                bool disable = _vistaUsabilityState == null || !_vistaUsabilityState.SidebarDisabled;
+                RunAsync("Vista Windows Sidebar Ayarı", () =>
+                {
+                    bool ok = KernelTweaks.SetVistaSidebarDisabled(this, disable, AppendLog);
+                    StartRuntimeScanAsync();
+                    return ok;
+                });
+            };
+            RegisterActionButton(_btnToggleSidebar, isVista);
+            cardVistaTweaks.Controls.Add(_btnToggleSidebar);
+
+            RecalculateCardLayout(cardVistaTweaks);
+            _flowTab4.Controls.Add(cardVistaTweaks);
+
             // Card 4: Performance Tweaks
             bool perfEligible = _systemSpecs.IsLegacyTargetOs;
             string perfDescText = perfEligible
@@ -308,14 +389,20 @@ namespace LegacyLeon
             }
             else
             {
-                _lblPciInspectorDesc.Text =
-                    $"[BİLGİ] {devices.Count} adet eksik sürücülü veya hatalı aygıt tespit edildi (salt okunur — hiçbir sürücü yüklenmez).";
+                bool hasXhci = KernelTweaks.HasMissingUsb3Xhci(devices);
+                string desc = $"[BİLGİ] {devices.Count} adet eksik sürücülü veya hatalı aygıt tespit edildi (salt okunur — hiçbir sürücü yüklenmez).";
+                if (hasXhci)
+                {
+                    desc += "\r\n[USB 3.0 / xHCI UYARISI] XP/Vista'da yerleşik USB 3.0 sürücüsü yoktur. Mavi portlar çalışmazsa USB 2.0 portu kullanın veya üretici xHCI sürücüsü kurun.";
+                }
+                _lblPciInspectorDesc.Text = desc;
                 _lblPciInspectorDesc.ForeColor = Color.FromArgb(180, 83, 9);
 
                 var sb = new StringBuilder();
                 foreach (var d in devices)
                 {
-                    sb.AppendLine($"{d.HardwareIdShort} | {d.Name} | {d.ErrorDescription}");
+                    string xhciTag = d.IsUsb3Xhci ? " [USB 3.0 / xHCI]" : string.Empty;
+                    sb.AppendLine($"{d.HardwareIdShort} | {d.Name}{xhciTag} | {d.ErrorDescription}");
                 }
                 _txtMissingPciDevices.Text = sb.ToString().TrimEnd();
             }
@@ -323,6 +410,33 @@ namespace LegacyLeon
             if (_flowTab4 != null && !_flowTab4.IsDisposed)
             {
                 UpdateFlowCardsLayout(_flowTab4);
+            }
+        }
+
+        private void ApplyVistaUsabilityToUi(VistaUsabilityStatusInfo state)
+        {
+            _vistaUsabilityState = state;
+            if (_lblVistaTweaksDesc == null || _lblVistaTweaksDesc.IsDisposed || state == null)
+                return;
+
+            _lblVistaTweaksDesc.Text = state.SummaryText;
+            if (state.IsVista)
+            {
+                if (_btnToggleSysMain != null && !_btnToggleSysMain.IsDisposed)
+                {
+                    _btnToggleSysMain.Text = state.SysMainDisabled ? "SysMain: Aç" : "SysMain: Kapat";
+                    UpdateButtonEligibility(_btnToggleSysMain, state.SysMainExists);
+                }
+                if (_btnToggleWSearch != null && !_btnToggleWSearch.IsDisposed)
+                {
+                    _btnToggleWSearch.Text = state.WSearchDisabled ? "WSearch: Aç" : "WSearch: Kapat";
+                    UpdateButtonEligibility(_btnToggleWSearch, state.WSearchExists);
+                }
+                if (_btnToggleSidebar != null && !_btnToggleSidebar.IsDisposed)
+                {
+                    _btnToggleSidebar.Text = state.SidebarDisabled ? "Sidebar: Aç" : "Sidebar: Kapat";
+                    UpdateButtonEligibility(_btnToggleSidebar, true);
+                }
             }
         }
 

@@ -59,7 +59,10 @@ namespace LegacyLeon.Modules
                 sb.AppendLine();
                 sb.AppendLine("## 1. System & OS");
                 sb.AppendLine($"- **Operating System:** {specs.OsName} ({specs.ServicePack})");
-                sb.AppendLine($"- **OS Version:** {specs.OsVersion}");
+                string vistaBuildSuffix = specs.IsWindowsVista && specs.OsVersion != null
+                    ? $" (Build {specs.OsVersion.Build})"
+                    : string.Empty;
+                sb.AppendLine($"- **OS Version:** {specs.OsVersion}{vistaBuildSuffix}");
                 sb.AppendLine($"- **Architecture:** {(specs.Is64Bit ? "64-bit (x64)" : "32-bit (x86)")}");
                 sb.AppendLine($"- **CPU Cores:** {specs.CpuCores}");
                 sb.AppendLine($"- **RAM:** {specs.TotalRamGB:N2} GB ({specs.TotalRamMB:N0} MB)");
@@ -114,7 +117,12 @@ namespace LegacyLeon.Modules
                 {
                     foreach (var d in missingPci)
                     {
-                        sb.AppendLine($"- `{d.HardwareIdShort}` | {d.Name} | {d.ErrorDescription}");
+                        string tag = d.IsUsb3Xhci ? " [USB 3.0 xHCI]" : string.Empty;
+                        sb.AppendLine($"- `{d.HardwareIdShort}` | {d.Name}{tag} | {d.ErrorDescription}");
+                    }
+                    if (KernelTweaks.HasMissingUsb3Xhci(missingPci))
+                    {
+                        sb.AppendLine("- **USB 3.0 / xHCI Note:** Windows XP/Vista have no built-in USB 3.0 driver. Use USB 2.0 ports or install the vendor xHCI driver.");
                     }
                 }
             }
@@ -128,7 +136,10 @@ namespace LegacyLeon.Modules
                 sb.AppendLine($"Host / User     : {hostValue} / {userValue}");
                 sb.AppendLine();
                 sb.AppendLine("[1. SYSTEM & OS]");
-                sb.AppendLine($"OS              : {specs.OsName} ({specs.ServicePack}) [{specs.OsVersion}]");
+                string vistaTxtSuffix = specs.IsWindowsVista && specs.OsVersion != null
+                    ? $" (Build {specs.OsVersion.Build})"
+                    : string.Empty;
+                sb.AppendLine($"OS              : {specs.OsName} ({specs.ServicePack}) [{specs.OsVersion}]{vistaTxtSuffix}");
                 sb.AppendLine($"Architecture    : {(specs.Is64Bit ? "64-bit (x64)" : "32-bit (x86)")}");
                 sb.AppendLine($"CPU / RAM       : {specs.CpuCores} cores / {specs.TotalRamGB:N2} GB ({specs.TotalRamMB:N0} MB)");
                 sb.AppendLine($"Administrator   : {(isAdmin ? "Yes" : "No")}");
@@ -173,7 +184,12 @@ namespace LegacyLeon.Modules
                 {
                     foreach (var d in missingPci)
                     {
-                        sb.AppendLine($"- {d.HardwareIdShort} | {d.Name} | {d.ErrorDescription}");
+                        string tag = d.IsUsb3Xhci ? " [USB 3.0 xHCI]" : string.Empty;
+                        sb.AppendLine($"- {d.HardwareIdShort} | {d.Name}{tag} | {d.ErrorDescription}");
+                    }
+                    if (KernelTweaks.HasMissingUsb3Xhci(missingPci))
+                    {
+                        sb.AppendLine("NOTE: Missing USB 3.0 (xHCI) controller detected. Use USB 2.0 ports or install vendor xHCI driver.");
                     }
                 }
             }
