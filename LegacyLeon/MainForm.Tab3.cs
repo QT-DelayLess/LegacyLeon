@@ -518,6 +518,130 @@ namespace LegacyLeon
 
             RecalculateCardLayout(cardDsoal);
             _flowTab3.Controls.Add(cardDsoal);
+
+            // Card 10: SumatraPDF 3.1.2 Portable (Pinned XP/Vista Release, PE 5.01)
+            var cardSumatra = new AeroCard
+            {
+                Width = cardWidth,
+                Height = 118,
+                Title = "SumatraPDF 3.1.2 Taşınabilir PDF Okuyucu (XP/Vista Sabit Sürüm — PE 5.01)",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _lblSumatraDesc = CreateCardDescriptionLabel(
+                cardWidth,
+                "Kontrol ediliyor...\r\nWindows XP SP3 ve Vista SP2 uyumlu son sabit sürüm: 3.1.2 (3.2+ XP/Vista desteğini düşürmüştür).");
+            cardSumatra.Controls.Add(_lblSumatraDesc);
+
+            var btnLaunchSumatra = new AeroButton
+            {
+                Text = "SumatraPDF Başlat (Taşınabilir)",
+                Location = new Point(cardWidth - 244, 40),
+                Size = new Size(230, 32),
+                IsPrimary = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnLaunchSumatra.Click += (s, ev) => RunAsync("SumatraPDF 3.1.2 Başlatma", () =>
+                ImageViewerManager.LaunchSumatraPdf(AppendLog));
+            RegisterActionButton(btnLaunchSumatra, true);
+            cardSumatra.Controls.Add(btnLaunchSumatra);
+
+            var btnSumatraSource = new AeroButton
+            {
+                Text = "Resmi 3.1.2 Arşiv Sayfası",
+                Location = new Point(cardWidth - 244, 76),
+                Size = new Size(230, 28),
+                IsPrimary = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnSumatraSource.Click += (s, ev) => ImageViewerManager.OpenSumatraPdfDownloadPage();
+            cardSumatra.Controls.Add(btnSumatraSource);
+
+            RecalculateCardLayout(cardSumatra);
+            _flowTab3.Controls.Add(cardSumatra);
+
+            // Card 11: cnc-ddraw v7.1.0.0 DirectDraw Wrapper (Per-Game, PE 5.01)
+            var cardCncDdraw = new AeroCard
+            {
+                Width = cardWidth,
+                Height = 148,
+                Title = "DirectDraw Oyun Görüntü Wrapper'ı (cnc-ddraw v7.1.0.0 — Oyun Bazlı)",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _lblCncDdrawDesc = CreateCardDescriptionLabel(
+                cardWidth,
+                "Kontrol ediliyor...\r\nEski 2D/DirectDraw oyunlarında renk paleti ve ölçekleme sorunlarını çözer. Yalnızca seçilen oyun klasörüne uygulanır.");
+            cardCncDdraw.Controls.Add(_lblCncDdrawDesc);
+
+            var btnDeployCncDdraw = new AeroButton
+            {
+                Text = "Oyun Seç & cnc-ddraw Kur",
+                Location = new Point(cardWidth - 244, 38),
+                Size = new Size(230, 30),
+                IsPrimary = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnDeployCncDdraw.Click += (s, ev) =>
+            {
+                if (_isBusy) return;
+                using (var ofd = new OpenFileDialog())
+                {
+                    ofd.Filter = "Oyun Çalıştırılabilir Dosyası (*.exe)|*.exe";
+                    ofd.Title = "cnc-ddraw Uygulanacak 32-bit Oyunun .exe Dosyasını Seçin";
+                    if (ofd.ShowDialog(this) == DialogResult.OK)
+                    {
+                        string selectedExe = ofd.FileName;
+                        RunAsync("Oyun Klasörüne cnc-ddraw Kurulumu", () =>
+                            GameGraphicsCompatManager.DeployCncDdrawToGame(this, selectedExe, AppendLog));
+                    }
+                }
+            };
+            RegisterActionButton(btnDeployCncDdraw, true);
+            cardCncDdraw.Controls.Add(btnDeployCncDdraw);
+
+            var btnRollbackCncDdraw = new AeroButton
+            {
+                Text = "Mevcut cnc-ddraw Kurulumunu Geri Al",
+                Location = new Point(cardWidth - 244, 72),
+                Size = new Size(230, 28),
+                IsPrimary = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnRollbackCncDdraw.Click += (s, ev) =>
+            {
+                if (_isBusy) return;
+                using (var ofd = new OpenFileDialog())
+                {
+                    ofd.Filter = "Oyun Çalıştırılabilir Dosyası (*.exe)|*.exe";
+                    ofd.Title = "cnc-ddraw Geri Alınacak Oyunun .exe Dosyasını Seçin";
+                    if (ofd.ShowDialog(this) == DialogResult.OK)
+                    {
+                        string selectedExe = ofd.FileName;
+                        RunAsync("cnc-ddraw Geri Alma (Rollback)", () =>
+                            GameGraphicsCompatManager.RollbackCncDdrawFromGame(this, selectedExe, AppendLog));
+                    }
+                }
+            };
+            RegisterActionButton(btnRollbackCncDdraw, true);
+            cardCncDdraw.Controls.Add(btnRollbackCncDdraw);
+
+            var btnCncDdrawSource = new AeroButton
+            {
+                Text = "cnc-ddraw v7.1.0.0 GitHub",
+                Location = new Point(cardWidth - 244, 104),
+                Size = new Size(230, 26),
+                IsPrimary = false,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnCncDdrawSource.Click += (s, ev) =>
+            {
+                try { System.Diagnostics.Process.Start("https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0"); } catch { }
+            };
+            cardCncDdraw.Controls.Add(btnCncDdrawSource);
+
+            RecalculateCardLayout(cardCncDdraw);
+            _flowTab3.Controls.Add(cardCncDdraw);
         }
 
         #endregion

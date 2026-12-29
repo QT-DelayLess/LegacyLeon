@@ -599,5 +599,39 @@
       PortMode="Manual"
       OfficialSourceUrl="https://github.com/kcat/dsoal"
       PortNote="No official GitHub binary release; place compiled dsound.dll, dsoal-aldrv.dll, and soft_oal.dll in tools\audio\DSOAL\x86\ or x64\" />
+
+    <CompanionTool
+      Id="SUMATRAPDF_312"
+      Name="SumatraPDF 3.1.2 Portable (Last XP/Vista Release, PE 5.01)"
+      RelativePath="utilities\SumatraPDF\SumatraPDF.exe"
+      PortProfile="minimal,all"
+      PortMode="DirectZipExtractFile"
+      DirectDownloadUrl="https://www.sumatrapdfreader.org/dl/rel/3.1.2/SumatraPDF-3.1.2.zip"
+      ExtractEntry="SumatraPDF.exe"
+      OfficialSourceUrl="https://www.sumatrapdfreader.org/download-prev"
+      PortNote="Pinned v3.1.2 (PE Subsystem 5.01; v3.2+ dropped XP/Vista)" />
+
+    <CompanionTool
+      Id="CNC_DDRAW_7100"
+      Name="cnc-ddraw v7.1.0.0 DirectDraw Wrapper (x86, PE 5.01)"
+      RelativePath="graphics\cnc-ddraw\ddraw.dll"
+      PortProfile="gaming,all"
+      PortMode="GitHubTagZipDir"
+      DirectDownloadUrl="https://github.com/FunkyFr3sh/cnc-ddraw/releases/download/v7.1.0.0/cnc-ddraw.zip"
+      GitHubRepo="FunkyFr3sh/cnc-ddraw"
+      GitHubTag="v7.1.0.0"
+      GitHubAssetPattern="^cnc-ddraw\.zip$"
+      ExtractDir="graphics\cnc-ddraw"
+      OfficialSourceUrl="https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0"
+      PortNote="Pinned v7.1.0.0 (x86 ddraw.dll, PE Subsystem 5.01)" />
+
+    <CompanionTool
+      Id="XBOX360_CONTROLLER_12"
+      Name="Xbox 360 Controller Driver 1.2 (XP/Vista Manual Note)"
+      RelativePath="drivers\xbox360\Xbox360_32Eng.exe"
+      PortProfile="gaming,all"
+      PortMode="Manual"
+      OfficialSourceUrl="https://www.catalog.update.microsoft.com/Search.aspx?q=Xbox+360+Controller+Windows"
+      PortNote="Microsoft direct download links returned HTTP 404; obtain official Xbox 360 Accessories 1.2 (Xbox360_32Eng.exe / Xbox360_64Eng.exe) manually" />
   </CompanionTools>
 </Packages>

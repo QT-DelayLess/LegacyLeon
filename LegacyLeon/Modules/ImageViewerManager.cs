@@ -341,5 +341,100 @@ namespace LegacyLeon.Modules
                 return false;
             }
         }
+
+        #region SumatraPDF 3.1.2 Portable (Pinned Last XP/Vista Release, PE 5.01)
+
+        public static string GetSumatraPdfExecutablePath()
+        {
+            string[] candidates =
+            {
+                @"utilities\SumatraPDF\SumatraPDF.exe",
+                @"SumatraPDF\SumatraPDF.exe",
+                "SumatraPDF.exe"
+            };
+            foreach (string rel in candidates)
+            {
+                string resolved = ProcessRunner.ResolveToolPath(rel);
+                if (!string.IsNullOrEmpty(resolved) && File.Exists(resolved))
+                    return resolved;
+            }
+            return null;
+        }
+
+        public static string GetSumatraPdfAvailabilitySummary()
+        {
+            string path = GetSumatraPdfExecutablePath();
+            if (!string.IsNullOrEmpty(path))
+            {
+                string ver = "3.1.2";
+                try
+                {
+                    string fv = FileVersionInfo.GetVersionInfo(path).FileVersion;
+                    if (!string.IsNullOrEmpty(fv)) ver = fv;
+                }
+                catch { }
+                return $"[HAZIR] SumatraPDF taşınabilir ikili dosyası bulundu (Sürüm: {ver}, Konum: {path}).\r\n" +
+                       "Windows XP SP3 ve Vista SP2 uyumlu son sabit sürüm: 3.1.2 (PE Subsystem 5.01). Arayüzü kilitlemeden bağımsız başlatılır.";
+            }
+
+            return "[PAKET EKSİK: tools\\utilities\\SumatraPDF\\SumatraPDF.exe]\r\n" +
+                   "Windows XP SP3 ve Vista SP2 uyumlu son sabit taşınabilir sürüm 3.1.2'dir (3.2+ XP/Vista desteğini düşürmüştür). " +
+                   "LegacyLeon-PORT (-Profile minimal veya all) ile indirebilirsiniz.";
+        }
+
+        public static bool LaunchSumatraPdf(Action<string, LogLevel> logger)
+        {
+            if (logger == null) logger = (m, l) => { };
+
+            string exePath = GetSumatraPdfExecutablePath();
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+            {
+                logger("[UYARI] 'tools\\utilities\\SumatraPDF\\SumatraPDF.exe' bulunamadı.", LogLevel.Warning);
+                return false;
+            }
+
+            ushort machine;
+            string peErr;
+            if (!ProcessRunner.ValidatePeBinaryArchitecture(exePath, false, out machine, out peErr))
+            {
+                logger($"[HATA] SumatraPDF doğrulanamadı: {peErr}", LogLevel.Error);
+                return false;
+            }
+
+            string sha = ProcessRunner.ComputeFileSha256(exePath);
+            if (!string.IsNullOrEmpty(sha))
+            {
+                logger($"[BÜTÜNLÜK] SumatraPDF.exe SHA-256: {sha}", LogLevel.Info);
+            }
+
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    WorkingDirectory = Path.GetDirectoryName(exePath),
+                    UseShellExecute = true
+                };
+                Process.Start(psi);
+                logger("[BAŞARILI] SumatraPDF bağımsız süreç olarak başlatıldı.", LogLevel.Success);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger($"[HATA] SumatraPDF başlatılamadı: {ex.Message}", LogLevel.Error);
+                return false;
+            }
+        }
+
+        public static void OpenSumatraPdfDownloadPage()
+        {
+            try
+            {
+                Process.Start("https://www.sumatrapdfreader.org/download-prev");
+            }
+            catch { }
+        }
+
+        #endregion
     }
 }

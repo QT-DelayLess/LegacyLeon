@@ -76,6 +76,7 @@
     <Compile Include="Modules\MediaRuntimeManager.cs" />
     <Compile Include="Modules\ImageViewerManager.cs" />
     <Compile Include="Modules\GameAudioCompatManager.cs" />
+    <Compile Include="Modules\GameGraphicsCompatManager.cs" />
     <Compile Include="Modules\DisplayTweaks.cs" />
     <Compile Include="Modules\ThemeManager.cs" />
     <Compile Include="Modules\CertManager.cs" />

@@ -68,7 +68,9 @@ namespace LegacyLeon
         private Label _lblIrfanDesc;
         private AeroButton _btnInstallIrfan;
         private CheckBox _chkIrfanAssoc;
+        private Label _lblSumatraDesc;
         private Label _lblDsoalDesc;
+        private Label _lblCncDdrawDesc;
 
         // Tab 4 read-only PCI missing-driver inspector & Vista usability UI references
         private FlowLayoutPanel _flowTab4;
@@ -589,7 +591,9 @@ namespace LegacyLeon
             public MediaComponentStatusInfo OpenAl;
             public MediaComponentStatusInfo Xna;
             public IrfanViewStatusInfo Irfan;
+            public string SumatraSummary;
             public string DsoalSummary;
+            public string CncDdrawSummary;
             public Tls12StatusInfo Tls12Status;
             public Sha2CodeSigningStatusInfo Sha2Status;
             public List<PciMissingDeviceInfo> MissingPciDevices;
@@ -624,7 +628,9 @@ namespace LegacyLeon
                         OpenAl = MediaRuntimeManager.EvaluateOpenALStatus(),
                         Xna = MediaRuntimeManager.EvaluateXnaFramework40Status(),
                         Irfan = ImageViewerManager.EvaluateIrfanViewStatus(),
+                        SumatraSummary = ImageViewerManager.GetSumatraPdfAvailabilitySummary(),
                         DsoalSummary = GameAudioCompatManager.GetDsoalAvailabilitySummary(),
+                        CncDdrawSummary = GameGraphicsCompatManager.GetCncDdrawAvailabilitySummary(),
                         Tls12Status = CertManager.EvaluateTls12Status(),
                         Sha2Status = CertManager.EvaluateSha2CodeSigningStatus(),
                         MissingPciDevices = KernelTweaks.ScanMissingPciDrivers(),
@@ -845,11 +851,21 @@ namespace LegacyLeon
                     UpdateButtonEligibility(_btnInstallIrfan, bundle.Irfan.Status == PackageStatus.ReadyToInstall);
                 }
 
+                if (!string.IsNullOrEmpty(bundle.SumatraSummary) && _lblSumatraDesc != null && !_lblSumatraDesc.IsDisposed)
+                {
+                    _lblSumatraDesc.Text = bundle.SumatraSummary;
+                }
+
                 if (!string.IsNullOrEmpty(bundle.DsoalSummary) && _lblDsoalDesc != null && !_lblDsoalDesc.IsDisposed)
                 {
                     _lblDsoalDesc.Text =
                         "XP döneminden kalan DirectSound3D ve EAX kullanan oyunlarda gelişmiş ses desteği sağlamayı amaçlar. Yalnızca seçilen oyun klasörüne uygulanır.\r\n" +
                         bundle.DsoalSummary;
+                }
+
+                if (!string.IsNullOrEmpty(bundle.CncDdrawSummary) && _lblCncDdrawDesc != null && !_lblCncDdrawDesc.IsDisposed)
+                {
+                    _lblCncDdrawDesc.Text = bundle.CncDdrawSummary;
                 }
             }
 

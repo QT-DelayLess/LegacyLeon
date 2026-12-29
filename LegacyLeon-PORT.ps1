@@ -570,6 +570,16 @@ if ($DryRun) {
                 $asset = Resolve-GitHubAsset -repo $e.GitHubRepo -tag "" -pattern $e.GitHubAssetPattern -fallbackPattern $e.GitHubFallback
                 $source = if ($null -ne $asset) { "$($asset.Url) -> tools\$($e.ExtractDir)\" } else { "(GitHub /releases/latest: $($e.GitHubRepo) /$($e.GitHubAssetPattern)/ -> tools\$($e.ExtractDir)\)" }
             }
+            "GitHubTagZipDir" {
+                $action = "ZipDir"
+                if (-not [string]::IsNullOrWhiteSpace($e.DirectDownloadUrl)) {
+                    $source = "$($e.DirectDownloadUrl) -> tools\$($e.ExtractDir)\"
+                }
+                else {
+                    $asset = Resolve-GitHubAsset -repo $e.GitHubRepo -tag $e.GitHubTag -pattern $e.GitHubAssetPattern -fallbackPattern $e.GitHubFallback
+                    $source = if ($null -ne $asset) { "$($asset.Url) -> tools\$($e.ExtractDir)\" } else { "(GitHub tag $($e.GitHubTag): $($e.GitHubRepo) /$($e.GitHubAssetPattern)/ -> tools\$($e.ExtractDir)\)" }
+                }
+            }
             default {
                 $action = "Manual"
                 $source = $e.OfficialSourceUrl
@@ -726,6 +736,52 @@ foreach ($g in $groups) {
                     continue
                 }
                 $ex = Expand-SingleZipEntry -zipPath $tmpZip -entryName $e.ExtractEntry -destPath $destPath
+                Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
+                if (-not $ex.Ok) {
+                    Write-Host "[SKIP] $idLabel extract failed: $($ex.Reason)" -ForegroundColor Yellow
+                    $manualItems.Add([PSCustomObject]@{
+                        Name   = $e.Name
+                        Target = "tools\$($e.RelativePath)"
+                        Reason = $ex.Reason
+                        Url    = $e.OfficialSourceUrl
+                    })
+                    continue
+                }
+            }
+            "GitHubTagZipDir" {
+                $tmpZip = Join-Path ([System.IO.Path]::GetTempPath()) ("legacyleon_" + $e.Id + "_" + [Guid]::NewGuid().ToString("N") + ".zip")
+                $downloaded = $false
+                $lastReason = ""
+                if (-not [string]::IsNullOrWhiteSpace($e.DirectDownloadUrl)) {
+                    Write-Host "[GET] $idLabel (ZIP) <- $($e.DirectDownloadUrl)" -ForegroundColor Cyan
+                    $res = Invoke-SafeDownload -url $e.DirectDownloadUrl -destPath $tmpZip -expectedExt ".zip"
+                    if ($res.Ok) { $downloaded = $true } else { $lastReason = $res.Reason }
+                }
+                if (-not $downloaded) {
+                    Write-Host "[API] Resolving pinned GitHub ZIP for $idLabel ($($e.GitHubRepo) tag $($e.GitHubTag))..." -ForegroundColor DarkCyan
+                    $asset = Resolve-GitHubAsset -repo $e.GitHubRepo -tag $e.GitHubTag -pattern $e.GitHubAssetPattern -fallbackPattern $e.GitHubFallback
+                    if ($null -ne $asset) {
+                        Write-Host "[GET] $idLabel ($($asset.Tag)) <- $($asset.Url)" -ForegroundColor Cyan
+                        $res2 = Invoke-SafeDownload -url $asset.Url -destPath $tmpZip -expectedExt ".zip"
+                        if ($res2.Ok) { $downloaded = $true } else { $lastReason = $res2.Reason }
+                    }
+                    elseif (-not $lastReason) {
+                        $lastReason = "Could not resolve pinned GitHub release asset"
+                    }
+                }
+                if (-not $downloaded) {
+                    Write-Host "[SKIP] $idLabel failed: $lastReason" -ForegroundColor Yellow
+                    $manualItems.Add([PSCustomObject]@{
+                        Name   = $e.Name
+                        Target = "tools\$($e.RelativePath)"
+                        Reason = $lastReason
+                        Url    = $e.OfficialSourceUrl
+                    })
+                    continue
+                }
+                $destDir = Join-Path $targetToolsDir $e.ExtractDir
+                $leafFile = [System.IO.Path]::GetFileName($e.RelativePath)
+                $ex = Expand-ZipNormalized -zipPath $tmpZip -destDir $destDir -expectedLeafExe $leafFile
                 Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
                 if (-not $ex.Ok) {
                     Write-Host "[SKIP] $idLabel extract failed: $($ex.Reason)" -ForegroundColor Yellow
