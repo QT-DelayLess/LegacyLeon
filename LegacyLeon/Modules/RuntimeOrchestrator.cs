@@ -15,6 +15,7 @@ namespace LegacyLeon.Modules
         public class RuntimeStatus
         {
             public bool IsDirectX9Installed { get; set; }
+            public bool IsDirectX9Wow64Installed { get; set; }
             public bool IsNet35Installed { get; set; }
             public bool IsNet40Installed { get; set; }
             public bool IsVc2005Installed { get; set; }
@@ -32,13 +33,25 @@ namespace LegacyLeon.Modules
         {
             var status = new RuntimeStatus();
 
-            // DirectX 9 check (d3dx9_43.dll in System32 is the June 2010 release indicator)
+            // DirectX 9 check (d3dx9_43.dll in System32 and SysWOW64 on 64-bit OS)
             try
             {
                 string sysDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
-                if (!string.IsNullOrEmpty(sysDir))
+                bool sys32Exists = !string.IsNullOrEmpty(sysDir) && File.Exists(Path.Combine(sysDir, "d3dx9_43.dll"));
+
+                bool is64Os = IntPtr.Size == 8 || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ProgramW6432"));
+                if (is64Os)
                 {
-                    status.IsDirectX9Installed = File.Exists(Path.Combine(sysDir, "d3dx9_43.dll"));
+                    string sysRoot = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\WINDOWS";
+                    string wow64Dir = Path.Combine(sysRoot, "SysWOW64");
+                    bool wow64Exists = Directory.Exists(wow64Dir) && File.Exists(Path.Combine(wow64Dir, "d3dx9_43.dll"));
+                    status.IsDirectX9Wow64Installed = wow64Exists;
+                    status.IsDirectX9Installed = sys32Exists && wow64Exists;
+                }
+                else
+                {
+                    status.IsDirectX9Wow64Installed = sys32Exists;
+                    status.IsDirectX9Installed = sys32Exists;
                 }
             }
             catch { }

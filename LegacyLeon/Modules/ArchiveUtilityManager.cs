@@ -239,6 +239,18 @@ namespace LegacyLeon.Modules
 
                 try
                 {
+                    using (var ucKey = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice", false))
+                    {
+                        if (ucKey != null)
+                        {
+                            logger($"[BİLGİ] '{ext}' için kullanıcı tercihi (UserChoice) mevcut. Vista ve üzeri sistemlerde HKCR kaydı yerine Explorer 'Birlikte Aç' seçimi önceliklidir.", LogLevel.Warning);
+                        }
+                    }
+                }
+                catch { }
+
+                try
+                {
                     string progId = $"7-Zip.{cleanExt}";
                     using (var extKey = Registry.ClassesRoot.CreateSubKey(ext))
                     {

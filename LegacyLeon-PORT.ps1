@@ -3,6 +3,7 @@
     [string]$OutputDir = "",
     [string]$ManifestPath = "",
     [switch]$DryRun,
+    [switch]$Sse1,
     [switch]$Force,
     [switch]$NoPause,
     [switch]$Help,
@@ -51,6 +52,9 @@ if ($ExtraArgs -and $ExtraArgs.Count -gt 0) {
         elseif ($low -eq "--dry-run" -or $low -eq "--dryrun") {
             $DryRun = $true
         }
+        elseif ($low -eq "--sse1" -or $low -eq "--non-sse2") {
+            $Sse1 = $true
+        }
         elseif ($low -eq "--force") {
             $Force = $true
         }
@@ -73,7 +77,7 @@ function Show-Usage {
     Write-Host "Single source of truth: tools\packages\Packages.xml"
     Write-Host ""
     Write-Host "Usage:"
-    Write-Host "  .\LegacyLeon-PORT.ps1 [-Profile minimal|gaming|all] [-OutputDir <USB\tools>] [-DryRun] [-Force] [-NoPause]"
+    Write-Host "  .\LegacyLeon-PORT.ps1 [-Profile minimal|gaming|all] [-OutputDir <USB\tools>] [-Sse1] [-DryRun] [-Force] [-NoPause]"
     Write-Host "  .\LegacyLeon-PORT.ps1 [--profile <name>] [--output-dir <path>] [--dry-run] [--force] [--no-pause]"
     Write-Host ""
     Write-Host "Profiles:"
@@ -457,7 +461,9 @@ $compNodes = $xmlDoc.SelectNodes("//Packages/CompanionTools/CompanionTool")
 if ($null -ne $compNodes) {
     foreach ($n in $compNodes) {
         $pProf = Get-XmlAttr $n "PortProfile"
-        if (-not (Test-ProfileMatch $pProf $Profile)) { continue }
+        $cId = Get-XmlAttr $n "Id"
+        $includeBySse = $Sse1 -and ($cId -eq "MYPAL78_SSE")
+        if (-not (Test-ProfileMatch $pProf $Profile) -and -not $includeBySse) { continue }
 
         $allEntries.Add([PSCustomObject]@{
             Kind                = "Companion"

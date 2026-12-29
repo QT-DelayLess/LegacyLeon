@@ -26,7 +26,7 @@ namespace LegacyLeon
             };
 
             string advisorText =
-                $"Sistem Donanımı: {_systemSpecs.TotalRamGB:N1} GB RAM | {_systemSpecs.CpuCores} CPU Çekirdeği | Mimari: {(_systemSpecs.Is64Bit ? "64-bit (x64)" : "32-bit (x86)")}\r\n" +
+                $"Sistem Donanımı: {_systemSpecs.TotalRamGB:N1} GB RAM | {_systemSpecs.CpuCores} CPU Çekirdeği | Mimari: {(_systemSpecs.Is64Bit ? "64-bit (x64)" : "32-bit (x86)")} | SSE2: {(_systemSpecs.SupportsSse2 ? "Destekleniyor" : "YOK (Yalnızca SSE1)")}\r\n" +
                 $"Önerilen Tarayıcı: {_systemSpecs.RecommendedBrowser}\r\n" +
                 $"{_systemSpecs.RecommendationReason}";
 
@@ -49,9 +49,14 @@ namespace LegacyLeon
                 Margin = new Padding(0, 0, 0, 8)
             };
 
+            string supermiumDescText = _systemSpecs.SupportsSse2
+                ? "Windows XP ve Vista'ya uyarlanan Chromium tabanlı modern tarayıcı. Güncel web sitelerinin, HTML5 videoların ve eklentilerin büyük çoğunluğuyla uyumluluk sağlar (donanım ve DRM sınırlarına bağlı olarak bazı ağır özellikler farklılık gösterebilir. Önerilen: >= 1.5 GB RAM ve SSE2)."
+                : "[UYARI — SSE2 YOK] İşlemcinizde SSE2 komut seti bulunamadı (ör. Pentium III / Athlon XP). Supermium SSE2 gerektirdiği için bu sistemde açılışta çöker; aşağıdaki Mypal 78 (-sse) sürümünü kullanın.";
+
             var lblSupermiumDesc = CreateCardDescriptionLabel(
                 cardWidth,
-                "Windows XP ve Vista'ya uyarlanan Chromium tabanlı modern tarayıcı. Güncel web sitelerinin, HTML5 videoların ve eklentilerin büyük çoğunluğuyla uyumluluk sağlar (donanım ve DRM sınırlarına bağlı olarak bazı ağır özellikler farklılık gösterebilir. Önerilen: >= 1.5 GB RAM).");
+                supermiumDescText,
+                customColor: _systemSpecs.SupportsSse2 ? (Color?)null : Color.FromArgb(180, 83, 9));
             cardSupermium.Controls.Add(lblSupermiumDesc);
 
             var btnInstallSupermium = new AeroButton
@@ -81,29 +86,29 @@ namespace LegacyLeon
             RecalculateCardLayout(cardSupermium);
             flow.Controls.Add(cardSupermium);
 
-            // Card 3: Mypal 68
+            // Card 3: Mypal 78 / 68
             var cardMypal = new AeroCard
             {
                 Width = cardWidth,
                 Height = 116,
-                Title = "Mypal 68 (Quantum Gecko Motoru — Düşük Donanım Dostu)",
+                Title = "Mypal 78 / 68 (Quantum Gecko Motoru — Düşük Donanım & Non-SSE2 Dostu)",
                 Margin = new Padding(0, 0, 0, 8)
             };
 
             var lblMypalDesc = CreateCardDescriptionLabel(
                 cardWidth,
-                "Eski ve düşük donanımlı sistemler (512 MB - 1.5 GB RAM, tek çekirdekli Pentium 4 / Athlon işlemciler) için optimize edilmiş Firefox Quantum tabanlı hafif tarayıcı. Düşük bellek tüketimiyle temel web gezintisi sunar.");
+                "Eski ve düşük donanımlı sistemler (512 MB - 1.5 GB RAM, tek çekirdekli işlemciler ve SSE2 olmayan Pentium III / Athlon XP için 'win32-sse' paketi) için hafif tarayıcı. Taşınabilir 'mypal.exe' bağımsız başlatılır, arayüzü kilitlemez.");
             cardMypal.Controls.Add(lblMypalDesc);
 
             var btnInstallMypal = new AeroButton
             {
-                Text = "Mypal 68 Kur / Başlat",
+                Text = "Mypal Kur / Başlat",
                 Location = new Point(cardWidth - 244, 40),
                 Size = new Size(230, 32),
                 IsPrimary = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            btnInstallMypal.Click += (s, ev) => RunAsync("Mypal 68 Kurulumu", () =>
+            btnInstallMypal.Click += (s, ev) => RunAsync("Mypal Tarayıcı Başlatma", () =>
                 BrowserInstaller.InstallMypal68(AppendLog, p => SetProgress(p)));
             RegisterActionButton(btnInstallMypal, true);
             cardMypal.Controls.Add(btnInstallMypal);

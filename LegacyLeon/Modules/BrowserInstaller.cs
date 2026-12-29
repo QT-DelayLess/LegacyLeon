@@ -80,9 +80,27 @@ namespace LegacyLeon.Modules
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        private const uint PF_XMMI64_INSTRUCTIONS_AVAILABLE = 10; // SSE2
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsProcessorFeaturePresent(uint processorFeature);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsWow64Process([In] IntPtr hProcess, [Out] out bool wow64Process);
+
+        private static bool DetectSse2Support()
+        {
+            try
+            {
+                return IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE);
+            }
+            catch
+            {
+                return true;
+            }
+        }
 
         private static bool DetectIs64BitOs()
         {
@@ -155,6 +173,7 @@ namespace LegacyLeon.Modules
             public string ServicePack { get; set; }
             public int ServicePackMajor { get; set; }
             public bool Is64Bit { get; set; }
+            public bool SupportsSse2 { get; set; }
             public int CpuCores { get; set; }
             public ulong TotalRamBytes { get; set; }
             public double TotalRamMB => TotalRamBytes / (1024.0 * 1024.0);
@@ -210,7 +229,8 @@ namespace LegacyLeon.Modules
                 ServicePack = string.IsNullOrEmpty(spText) ? (spMajor > 0 ? $"Service Pack {spMajor}" : "SP Yok") : spText,
                 ServicePackMajor = spMajor,
                 CpuCores = Math.Max(1, Environment.ProcessorCount),
-                Is64Bit = is64
+                Is64Bit = is64,
+                SupportsSse2 = DetectSse2Support()
             };
 
             // Determine strongly-typed WindowsOsKind and display name
@@ -299,20 +319,27 @@ namespace LegacyLeon.Modules
                 specs.TotalRamBytes = 1024UL * 1024UL * 1024UL; // 1 GB fallback
             }
 
-            // Recommendation Logic (Hardware & Architecture Aware, Avoiding Absolute Compatibility Claims)
+            // Recommendation Logic (SSE2, Hardware & Architecture Aware)
             string archLabel = specs.Is64Bit ? "64-bit (x64)" : "32-bit (x86)";
-            if (specs.TotalRamMB < 1536 || specs.CpuCores <= 1)
+            if (!specs.SupportsSse2)
             {
-                specs.RecommendedBrowser = "Mypal 68 (Quantum Gecko — Düşük Bellek Tüketimi)";
+                specs.RecommendedBrowser = "Mypal 78 (-sse — Non-SSE2 / Pentium III / Athlon XP)";
                 specs.RecommendationReason =
-                    $"Sistemde {specs.TotalRamMB:N0} MB RAM, {specs.CpuCores} CPU çekirdeği ve {archLabel} mimari algılandı. " +
-                    "Mypal 68 daha düşük bellek tüketimi sayesinde kısıtlı donanımlarda temel web gezintisi için daha uygundur (bazı ağır modern web uygulamaları sınırlı çalışabilir).";
+                    $"UYARI: İşlemcide SSE2 komut seti tespit edilmedi ({specs.TotalRamMB:N0} MB RAM, {specs.CpuCores} çekirdek, {archLabel}). " +
+                    "Supermium SSE2 gerektirdiği için bu işlemcide açılışta çöker. Yalnızca Mypal 78 'win32-sse' sürümü önerilir.";
+            }
+            else if (specs.TotalRamMB < 1536 || specs.CpuCores <= 1)
+            {
+                specs.RecommendedBrowser = "Mypal 78 / 68 (Quantum Gecko — Düşük Bellek Tüketimi)";
+                specs.RecommendationReason =
+                    $"Sistemde {specs.TotalRamMB:N0} MB RAM, {specs.CpuCores} CPU çekirdeği ve {archLabel} (SSE2 destekli) mimari algılandı. " +
+                    "Mypal daha düşük bellek tüketimi sayesinde kısıtlı donanımlarda temel web gezintisi için daha uygundur (bazı ağır modern web uygulamaları sınırlı çalışabilir).";
             }
             else
             {
-                specs.RecommendedBrowser = $"Supermium (Chromium — {archLabel} Uyumlu)";
+                specs.RecommendedBrowser = $"Supermium (Chromium — {archLabel} SSE2 Uyumlu)";
                 specs.RecommendationReason =
-                    $"Sistemde {specs.TotalRamGB:N1} GB RAM, {specs.CpuCores} CPU çekirdeği ve {archLabel} mimari algılandı. " +
+                    $"Sistemde {specs.TotalRamGB:N1} GB RAM, {specs.CpuCores} CPU çekirdeği ve {archLabel} (SSE2 destekli) mimari algılandı. " +
                     "Supermium güncel web standartlarının, HTML5 videoların ve eklentilerin büyük çoğunluğuyla uyumluluk sağlar (DRM korumalı içerikler veya donanım hızlandırma sınırları donanıma göre değişebilir).";
             }
 
@@ -328,6 +355,12 @@ namespace LegacyLeon.Modules
 
             if (!ProcessRunner.RequireAdministrator("Supermium Kurulumu", logger))
                 return false;
+
+            var specs = BrowserInstaller.InspectSystem();
+            if (!specs.SupportsSse2)
+            {
+                logger("[UYARI] Bu işlemcide SSE2 desteği tespit edilmedi! Supermium SSE2 gerektirdiği için açılışta çökecektir.", LogLevel.Warning);
+            }
 
             logger("[SUPERMIUM] 'tools\\' dizininde Supermium kurulum paketi aranıyor...", LogLevel.Info);
 
@@ -370,16 +403,28 @@ namespace LegacyLeon.Modules
             if (!ProcessRunner.RequireAdministrator("Mypal 68 Kurulumu", logger))
                 return false;
 
-            logger("[MYPAL] 'tools\\' dizininde Mypal 68 paketi aranıyor...", LogLevel.Info);
+            var specs = BrowserInstaller.InspectSystem();
+            logger("[MYPAL] 'tools\\' dizininde Mypal paketi aranıyor...", LogLevel.Info);
 
-            string[] possibleBinaries =
-            {
-                "mypal68_installer.exe",
-                "mypal-68.exe",
-                @"mypal\mypal.exe",
-                @"mypal68\mypal.exe",
-                "mypal.exe"
-            };
+            string[] possibleBinaries = specs.SupportsSse2
+                ? new[]
+                {
+                    "mypal68_installer.exe",
+                    "mypal-68.exe",
+                    @"mypal\mypal.exe",
+                    @"mypal68\mypal.exe",
+                    @"mypal_sse\mypal.exe",
+                    "mypal.exe"
+                }
+                : new[]
+                {
+                    @"mypal_sse\mypal.exe",
+                    @"mypal\mypal.exe",
+                    "mypal68_installer.exe",
+                    "mypal-68.exe",
+                    @"mypal68\mypal.exe",
+                    "mypal.exe"
+                };
 
             string binaryPath = null;
             foreach (var b in possibleBinaries)

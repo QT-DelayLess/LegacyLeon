@@ -21,6 +21,8 @@ namespace LegacyLeon
         private volatile bool _isBusy = false;
         private int _isRuntimeScanning = 0;
         private bool _isLogCollapsed = false;
+        private float _dpiScale = 1.0f;
+        private readonly HashSet<Control> _dpiScaledButtons = new HashSet<Control>();
 
         // Baseline OS/Architecture/Package eligibility per action button
         private readonly Dictionary<Button, bool> _actionButtonEligibility = new Dictionary<Button, bool>();
@@ -105,8 +107,18 @@ namespace LegacyLeon
             }
         }
 
+        private int ScalePx(int px96)
+        {
+            return (int)Math.Round(px96 * _dpiScale);
+        }
+
         private void SetupWindowStyle()
         {
+            using (Graphics g = CreateGraphics())
+            {
+                _dpiScale = Math.Max(1.0f, Math.Min(2.0f, g.DpiX / 96f));
+            }
+
             BackColor = AeroTheme.BgGradientTop;
             Font = AeroTheme.GetSafeFont(9f);
 
@@ -217,8 +229,8 @@ namespace LegacyLeon
             if (clientW <= 0)
                 return 560;
 
-            int scrollReserve = flow.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth + 8 : 25;
-            return Math.Max(540, clientW - scrollReserve);
+            int scrollReserve = flow.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth + ScalePx(8) : ScalePx(25);
+            return Math.Max(ScalePx(540), clientW - scrollReserve);
         }
 
         private FlowLayoutPanel CreateResponsiveFlowPanel(Panel parent)
@@ -292,24 +304,40 @@ namespace LegacyLeon
             if (card == null || card.IsDisposed || card.Width <= 0)
                 return;
 
-            int minControlsBottom = 96;
+            int minControlsBottom = ScalePx(96);
             bool hasRightColumnButtons = false;
             int rightButtonsMaxBottom = 0;
+            int rightButtonReserve = ScalePx(268);
 
             foreach (Control ctrl in card.Controls)
             {
                 if (ctrl is Button btn && (btn.Anchor & AnchorStyles.Right) == AnchorStyles.Right)
                 {
+                    if (_dpiScale > 1.01f && !_dpiScaledButtons.Contains(btn))
+                    {
+                        _dpiScaledButtons.Add(btn);
+                        int newW = ScalePx(btn.Width);
+                        int newH = ScalePx(btn.Height);
+                        int rightGap = Math.Max(ScalePx(14), card.Width - btn.Right);
+                        btn.Size = new Size(newW, newH);
+                        btn.Left = Math.Max(ScalePx(16), card.Width - rightGap - newW);
+                    }
+
                     hasRightColumnButtons = true;
                     if (btn.Bottom > rightButtonsMaxBottom)
                     {
                         rightButtonsMaxBottom = btn.Bottom;
                     }
+                    int neededReserve = (card.Width - btn.Left) + ScalePx(12);
+                    if (neededReserve > rightButtonReserve)
+                    {
+                        rightButtonReserve = neededReserve;
+                    }
                 }
             }
 
-            int requiredDescBottom = 96;
-            int lastDescLabelBottom = 40;
+            int requiredDescBottom = ScalePx(96);
+            int lastDescLabelBottom = ScalePx(40);
             bool hasFullWidthDescription = false;
 
             foreach (Control ctrl in card.Controls)
@@ -322,8 +350,8 @@ namespace LegacyLeon
                         hasFullWidthDescription = true;
                     }
 
-                    int rightMargin = isFullWidth ? 32 : 268;
-                    int availableTextWidth = Math.Max(220, card.Width - rightMargin);
+                    int rightMargin = isFullWidth ? ScalePx(32) : rightButtonReserve;
+                    int availableTextWidth = Math.Max(ScalePx(220), card.Width - rightMargin);
                     if (lbl.Width != availableTextWidth)
                     {
                         lbl.Width = availableTextWidth;
@@ -335,14 +363,14 @@ namespace LegacyLeon
                         new Size(availableTextWidth, int.MaxValue),
                         TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
 
-                    int targetLabelHeight = Math.Max(42, measured.Height + 6);
+                    int targetLabelHeight = Math.Max(ScalePx(42), measured.Height + 6);
                     if (lbl.Height != targetLabelHeight)
                     {
                         lbl.Height = targetLabelHeight;
                     }
 
                     lastDescLabelBottom = lbl.Bottom;
-                    int descBottom = lbl.Bottom + 14;
+                    int descBottom = lbl.Bottom + ScalePx(14);
                     if (descBottom > requiredDescBottom)
                         requiredDescBottom = descBottom;
                 }
@@ -364,8 +392,8 @@ namespace LegacyLeon
                         chk.Top = nextChkTop;
                     }
 
-                    int rightReserve = (hasRightColumnButtons && nextChkTop < rightButtonsMaxBottom + 6) ? 268 : 36;
-                    int targetChkWidth = Math.Max(220, card.Width - rightReserve);
+                    int rightReserve = (hasRightColumnButtons && nextChkTop < rightButtonsMaxBottom + 6) ? rightButtonReserve : ScalePx(36);
+                    int targetChkWidth = Math.Max(ScalePx(220), card.Width - rightReserve);
                     if (chk.Width != targetChkWidth)
                     {
                         chk.Width = targetChkWidth;
@@ -652,9 +680,19 @@ namespace LegacyLeon
 
                 if (_lblDxDesc != null && !_lblDxDesc.IsDisposed)
                 {
-                    string dxStatusText = status.IsDirectX9Installed
-                        ? "[OK] DirectX 9.0c Haziran 2010 kütüphaneleri (d3dx9_43.dll) sistemde tespit edildi."
-                        : "[EKSİK] DirectX 9.0c eksik görünüyor. Oyun ve multimedya uyumluluğu için kurulması önerilir.";
+                    string dxStatusText;
+                    if (_systemSpecs.Is64Bit)
+                    {
+                        dxStatusText = status.IsDirectX9Installed
+                            ? "[OK] DirectX 9.0c Haziran 2010 kütüphaneleri (System32 + SysWOW64 d3dx9_43.dll) sistemde tespit edildi."
+                            : $"[EKSİK] DirectX 9.0c eksik (System32 veya SysWOW64 x86 eksik; SysWOW64: {(status.IsDirectX9Wow64Installed ? "OK" : "EKSİK")}). Oyun uyumluluğu için kurulması önerilir.";
+                    }
+                    else
+                    {
+                        dxStatusText = status.IsDirectX9Installed
+                            ? "[OK] DirectX 9.0c Haziran 2010 kütüphaneleri (d3dx9_43.dll) sistemde tespit edildi."
+                            : "[EKSİK] DirectX 9.0c eksik görünüyor. Oyun ve multimedya uyumluluğu için kurulması önerilir.";
+                    }
                     _lblDxDesc.Text = $"{dxStatusText}\r\n'tools\\directx\\DXSETUP.exe' veya 'tools\\directx_jun2010_redist.exe' paketini sessizce (/silent) kurar.";
                     _lblDxDesc.ForeColor = status.IsDirectX9Installed ? AeroTheme.SuccessDark : AeroTheme.TextMuted;
                 }

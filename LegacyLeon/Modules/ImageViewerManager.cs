@@ -260,6 +260,18 @@ namespace LegacyLeon.Modules
 
                 foreach (string ext in SupportedImageExtensions)
                 {
+                    try
+                    {
+                        using (var ucKey = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice", false))
+                        {
+                            if (ucKey != null)
+                            {
+                                logger($"[BİLGİ] '{ext}' için kullanıcı tercihi (UserChoice) mevcut. Vista ve üzeri sistemlerde HKCR kaydı yerine Explorer 'Birlikte Aç' seçimi önceliklidir.", LogLevel.Warning);
+                            }
+                        }
+                    }
+                    catch { }
+
                     ProcessRunner.BackupRegistryKey($@"HKCR\{ext}", $"imgassoc_{ext.TrimStart('.')}", logger);
                     using (var extKey = Registry.ClassesRoot.CreateSubKey(ext))
                     {
@@ -306,9 +318,16 @@ namespace LegacyLeon.Modules
 
                     using (var extKey = Registry.ClassesRoot.OpenSubKey(ext, true))
                     {
-                        if (extKey != null && !string.IsNullOrEmpty(prevProgId))
+                        if (extKey != null)
                         {
-                            extKey.SetValue(string.Empty, prevProgId, RegistryValueKind.String);
+                            if (!string.IsNullOrEmpty(prevProgId))
+                            {
+                                extKey.SetValue(string.Empty, prevProgId, RegistryValueKind.String);
+                            }
+                            else
+                            {
+                                extKey.DeleteValue(string.Empty, false);
+                            }
                         }
                     }
                 }

@@ -60,7 +60,7 @@ namespace LegacyLeon
 
             _lblVcDesc = CreateCardDescriptionLabel(
                 cardWidth,
-                "Kontrol ediliyor...\r\nTüm modern yazılımların ve oyunların ihtiyaç duyduğu Visual C++ çalışma zamanı paketlerini sistem yeniden başlatması gerektirmeden sırayla sessiz parametrelerle (/passive /norestart) kurar.");
+                "Kontrol ediliyor...\r\nVisual C++ çalışma zamanı paketlerini sırayla sessiz parametrelerle (/passive /norestart) kurar. Önemli: Windows XP SP3 için son uyumlu sürüm VC++ 2019 (14.28.29213) sürümüdür; 14.30+ (2022) XP'de çalışmaz.");
             _cardVc.Controls.Add(_lblVcDesc);
 
             var btnInstallVcAio = new AeroButton

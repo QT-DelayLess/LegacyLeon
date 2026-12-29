@@ -194,18 +194,19 @@ namespace LegacyLeon.Modules
             // Back up existing exfat registry or files if any exist
             BackupExFatComponents(statusInfo, logger);
 
-            if (statusInfo.IsMuiSystem)
-            {
-                logger($"[MUI] Windows XP MUI ortamı algılandı (InstallLanguage: 0x{statusInfo.SystemLcidHex}, UI: {statusInfo.SystemLanguageCode}).", LogLevel.Info);
-                StageMuiFilesIfPresent(statusInfo, logger);
-            }
-
             PackageStatus execStatus = PackageInstaller.ExecuteValidatedPackage(
                 statusInfo.MatchedManifestEntry,
                 statusInfo.Validation,
                 null,
                 logger,
                 progressCallback);
+
+            // Stage/verify MUI fallback resources AFTER the main installer so they are not overwritten
+            if (statusInfo.IsMuiSystem)
+            {
+                logger($"[MUI] Windows XP MUI ortamı doğrulandı (InstallLanguage: 0x{statusInfo.SystemLcidHex}, Base Lang: {statusInfo.SystemLanguageCode}). Kurulum sonrası MUI kaynakları kontrol ediliyor...", LogLevel.Info);
+                StageMuiFilesIfPresent(statusInfo, logger);
+            }
 
             // Post-install verification of exfat.sys
             string sysRoot = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\WINDOWS";

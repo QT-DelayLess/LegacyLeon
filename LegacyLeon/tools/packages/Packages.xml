@@ -419,7 +419,7 @@
 
     <CompanionTool
       Id="MYPAL68_X86"
-      Name="Mypal 68 Quantum Gecko Browser (32-bit Portable)"
+      Name="Mypal 78 / 68 Quantum Gecko Browser (32-bit Portable SSE2)"
       RelativePath="mypal\mypal.exe"
       PortProfile="minimal,all"
       PortMode="GitHubLatestZipDir"
@@ -428,6 +428,18 @@
       GitHubAssetFallbackPattern="win32\.zip$"
       ExtractDir="mypal"
       OfficialSourceUrl="https://github.com/Feodor2/Mypal68/releases" />
+
+    <CompanionTool
+      Id="MYPAL78_SSE"
+      Name="Mypal 78 Quantum Gecko Browser (32-bit Non-SSE2 / Pentium III)"
+      RelativePath="mypal_sse\mypal.exe"
+      PortProfile="all"
+      PortMode="GitHubLatestZipDir"
+      GitHubRepo="Feodor2/Mypal68"
+      GitHubAssetPattern="^mypal-.*win32-sse\.zip$"
+      ExtractDir="mypal_sse"
+      OfficialSourceUrl="https://github.com/Feodor2/Mypal68/releases"
+      PortNote="Dedicated SSE1 build for Pentium III / Athlon XP processors without SSE2" />
 
     <CompanionTool
       Id="LEGACY_UPDATE"
@@ -473,7 +485,7 @@
       PortProfile="gaming,all"
       PortMode="Manual"
       OfficialSourceUrl="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"
-      PortNote="Place official Microsoft VC++ installers in tools\vcredist\ (see tools\README.md)" />
+      PortNote="XP SP3 last supported VC++ build is 2019 (14.28.29213); 14.30+ (2022) does NOT run on XP. Place official installers in tools\vcredist\ (see tools\README.md)" />
 
     <CompanionTool
       Id="DSOAL_BUNDLE"

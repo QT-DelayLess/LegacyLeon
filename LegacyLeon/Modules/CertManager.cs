@@ -488,6 +488,38 @@ namespace LegacyLeon.Modules
 
                 logger("[BAŞARILI] .NET StrongCrypto anahtarları yapılandırıldı.", LogLevel.Success);
 
+                // Configure WinHTTP DefaultSecureProtocols (TLS 1.1 = 0x200 | TLS 1.2 = 0x800 => 0x00000A80)
+                string[] winHttpPaths = specs.Is64Bit
+                    ? new[]
+                    {
+                        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp",
+                        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp"
+                    }
+                    : new[]
+                    {
+                        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp"
+                    };
+
+                foreach (var whPath in winHttpPaths)
+                {
+                    try
+                    {
+                        ProcessRunner.BackupRegistryKey(@"HKLM\" + whPath, "winhttp_tls", logger);
+                        using (var whKey = Registry.LocalMachine.CreateSubKey(whPath))
+                        {
+                            if (whKey != null)
+                            {
+                                whKey.SetValue("DefaultSecureProtocols", 0x00000A80, RegistryValueKind.DWord);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        logger($"[UYARI] WinHTTP '{whPath}' yapılandırılamadı: {ex.Message}", LogLevel.Warning);
+                    }
+                }
+                logger("[TLS] WinHTTP DefaultSecureProtocols (0x00000A80 — TLS 1.1/1.2) yedeklenerek yazıldı.", LogLevel.Info);
+
                 Tls12StatusInfo postStatus = EvaluateTls12Status();
                 if (postStatus.State == Tls12SupportState.Enabled)
                 {
@@ -572,8 +604,8 @@ namespace LegacyLeon.Modules
                     CompareVersionParts(
                         schannelFvi.FileMajorPart, schannelFvi.FileMinorPart, schannelFvi.FileBuildPart, schannelFvi.FilePrivatePart,
                         5, 1, 2600, 7453) >= 0;
-                bool hotfixFound = IsKb4019276InstalledXp() || IsKb4019276InstalledWmi();
-                info.HasOsTls12Update = dllPatched || hotfixFound;
+                bool hotfixFound = dllPatched || IsKb4019276InstalledXp() || IsKb4019276InstalledWmi();
+                info.HasOsTls12Update = hotfixFound;
                 info.UpdateDetail = info.HasOsTls12Update
                     ? "KB4019276 / POSReady 2009 TLS 1.2 güncellemesi tespit edildi"
                     : "KB4019276 (XP POSReady 2009 TLS 1.2 güncellemesi) eksik";
@@ -604,8 +636,8 @@ namespace LegacyLeon.Modules
                             : schannelFvi.FilePrivatePart >= 19762;
                     }
                 }
-                bool cbsFound = IsKb4019276InstalledVistaCbs() || IsKb4019276InstalledWmi();
-                info.HasOsTls12Update = dllPatched || cbsFound;
+                bool cbsFound = dllPatched || IsKb4019276InstalledVistaCbs() || IsKb4019276InstalledWmi();
+                info.HasOsTls12Update = cbsFound;
                 info.UpdateDetail = info.HasOsTls12Update
                     ? "KB4019276 (Vista SP2 TLS 1.2 güncellemesi) tespit edildi"
                     : "KB4019276 (Vista SP2 TLS 1.2 güncellemesi) eksik";

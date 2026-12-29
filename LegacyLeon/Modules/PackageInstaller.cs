@@ -361,10 +361,38 @@ namespace LegacyLeon.Modules
         }
 
         /// <summary>
-        /// Detects the 3-letter Windows language code (e.g. ENU, TRK, DEU) of the running operating system.
+        /// Detects the 3-letter Windows base installation language code (e.g. ENU, TRK, DEU).
+        /// Reads HKLM\...\Nls\Language\InstallLanguage first so MUI XP systems match the base OS language,
+        /// falling back to CultureInfo.InstalledUICulture.ThreeLetterWindowsLanguageName.
         /// </summary>
         public static string GetSystemThreeLetterLanguageCode()
         {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Nls\Language", false))
+                {
+                    if (key != null)
+                    {
+                        string lcidHex = key.GetValue("InstallLanguage") as string;
+                        if (!string.IsNullOrEmpty(lcidHex))
+                        {
+                            string mapped = MapLcidHexToThreeLetterCode(lcidHex.Trim());
+                            if (!string.IsNullOrEmpty(mapped))
+                                return mapped;
+
+                            int lcid;
+                            if (int.TryParse(lcidHex.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out lcid))
+                            {
+                                var baseCi = new CultureInfo(lcid);
+                                if (!string.IsNullOrEmpty(baseCi.ThreeLetterWindowsLanguageName))
+                                    return baseCi.ThreeLetterWindowsLanguageName.ToUpperInvariant();
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
             try
             {
                 CultureInfo ci = CultureInfo.InstalledUICulture;
@@ -376,6 +404,29 @@ namespace LegacyLeon.Modules
             catch { }
 
             return "ENU";
+        }
+
+        private static string MapLcidHexToThreeLetterCode(string lcidHex)
+        {
+            switch (lcidHex.ToUpperInvariant())
+            {
+                case "0409": return "ENU";
+                case "041F": return "TRK";
+                case "0407": return "DEU";
+                case "040C": return "FRA";
+                case "0410": return "ITA";
+                case "0C0A":
+                case "040A": return "ESN";
+                case "0419": return "RUS";
+                case "0411": return "JPN";
+                case "0804": return "CHS";
+                case "0404": return "CHT";
+                case "0412": return "KOR";
+                case "0415": return "PLK";
+                case "0416": return "PTB";
+                case "0413": return "NLD";
+                default: return null;
+            }
         }
 
         /// <summary>
