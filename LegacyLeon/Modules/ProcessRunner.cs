@@ -266,7 +266,8 @@ namespace LegacyLeon.Modules
             string arguments,
             string operationName,
             Action<string, LogLevel> logger,
-            Action<int> progressCallback = null)
+            Action<int> progressCallback = null,
+            int timeoutMs = 900000)
         {
             if (logger == null) logger = (m, l) => { };
 
@@ -349,7 +350,15 @@ namespace LegacyLeon.Modules
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
 
-                    // Wait for process completion
+                    // Wait for process completion with timeout (default 15 min) so hung installers cannot lock the UI
+                    bool exited = process.WaitForExit(timeoutMs);
+                    if (!exited)
+                    {
+                        try { if (!process.HasExited) process.Kill(); } catch { }
+                        logger($"[HATA] {operationName} zaman aşımına uğradı ({timeoutMs / 60000} dk) ve sonlandırıldı.", LogLevel.Error);
+                        progressCallback?.Invoke(0);
+                        return false;
+                    }
                     process.WaitForExit();
 
                     int exitCode = process.ExitCode;

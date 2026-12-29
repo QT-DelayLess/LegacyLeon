@@ -178,19 +178,37 @@ namespace LegacyLeon.Modules
                 string ext = Path.GetExtension(dxsetup).ToLowerInvariant();
                 if (ext == ".exe" && Path.GetFileName(dxsetup).Equals("directx_jun2010_redist.exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Self-extracting package: extract to temp and run DXSETUP.exe /silent
-                    string tempExt = Path.Combine(Path.GetTempPath(), "directx_jun2010");
+                    // Self-extracting package: isolate in unique temp directory and always clean up
+                    string tempExt = Path.Combine(Path.GetTempPath(), "directx_jun2010_" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(tempExt);
-
-                    logger($"[DIRECTX] Extracting redistributable package to '{tempExt}'...", LogLevel.Info);
-                    bool extracted = ProcessRunner.ExecuteTool(dxsetup, $"/Q /T:\"{tempExt}\"", "DirectX 9.0c Extraction", logger, progress);
-
-                    string extractedSetup = Path.Combine(tempExt, "DXSETUP.exe");
-                    if (File.Exists(extractedSetup))
+                    try
                     {
+                        logger($"[DIRECTX] Extracting redistributable package to '{tempExt}'...", LogLevel.Info);
+                        bool extracted = ProcessRunner.ExecuteTool(dxsetup, $"/Q /T:\"{tempExt}\"", "DirectX 9.0c Extraction", logger, progress);
+                        if (!extracted)
+                        {
+                            logger("[ERROR] DirectX 9.0c extraction failed; aborting DXSETUP.", LogLevel.Error);
+                            return false;
+                        }
+
+                        string extractedSetup = Path.Combine(tempExt, "DXSETUP.exe");
+                        if (!File.Exists(extractedSetup))
+                        {
+                            logger($"[ERROR] Extracted DXSETUP.exe not found in '{tempExt}'.", LogLevel.Error);
+                            return false;
+                        }
+
                         return ProcessRunner.ExecuteTool(extractedSetup, "/silent", "DirectX 9.0c Setup", logger, progress);
                     }
-                    return extracted;
+                    finally
+                    {
+                        try
+                        {
+                            if (Directory.Exists(tempExt))
+                                Directory.Delete(tempExt, true);
+                        }
+                        catch { }
+                    }
                 }
                 else
                 {

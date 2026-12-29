@@ -2,7 +2,7 @@
 
 **[English](README.md) | [Türkçe](README_TR.md)**
 
-Tek `.NET 4.0` binary. Sıfır harici runtime yükü. **Windows XP SP3 (32/64-bit)** ve **Windows Vista SP2 (32/64-bit)** için düzgün mühendislikle tasarlanmış `offline-first` kurulum ve kurtarma paketi.
+Tek `.NET 4.0` binary. Sıfır harici runtime yükü. **Windows XP SP3 (x86), XP SP2 (x64) ve Vista SP2 (x86/x64)** için düzgün mühendislikle tasarlanmış `offline-first` kurulum ve kurtarma paketi.
 
 [![Build LegacyLeon](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml/badge.svg)](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml)
 ![.NET Framework 4.0](https://img.shields.io/badge/.NET%20Framework-4.0-512BD4)
@@ -83,7 +83,7 @@ LegacyLeon eski Windows kurtarma ve kurulum sürecini üç kesin kural üzerine 
 
 | Hedef / Kısıt | Teknik Değer |
 | :--- | :--- |
-| **Hedef İşletim Sistemi** | Windows XP SP3 (`x86`/`x64`) ve Windows Vista SP2 (`x86`/`x64`) |
+| **Hedef İşletim Sistemi** | Windows XP SP3 (`x86`), XP SP2 (`x64`) ve Vista SP2 (`x86`/`x64`) |
 | **Çalışma Zamanı Hedefi** | `.NET Framework 4.0` (`Client Profile` veya `Full`), `.NET 4.5+` API yok |
 | **PE Yapılandırması** | `AnyCPU`, `SubsystemVersion = 5.01`, `HighEntropyVA = false`, `useLegacyV2RuntimeActivationPolicy="true"` |
 | **Yetki Modeli** | Gömülü `app.manifest` (`requireAdministrator`) ve modül bazlı yönetici kontrolü |
@@ -123,7 +123,7 @@ LegacyLeon/
 │   ├── Modules/                  # 19 arka plan modülü (Cert, Time, Report, Package, DNS, Kernel, Audio, Display)
 │   ├── Theme/AeroTheme.cs        # Renk paleti, GDI+ yardımcıları, XP font fallback önbelleği
 │   ├── tools/
-│   │   ├── packages/Packages.xml # Tek doğruluk kaynağı (14 katalog + 9 yardımcı araç kaydı)
+│   │   ├── packages/Packages.xml # Tek doğruluk kaynağı (14 katalog + 10 yardımcı araç kaydı)
 │   │   └── README.md             # Beklenen çevrimdışı klasör düzeni
 │   ├── App.config                # CLR v4 + legacy aktivasyon politikası
 │   ├── app.manifest              # requireAdministrator manifesti
@@ -143,7 +143,7 @@ LegacyLeon/
 3. SSD 4K bölüm hizalama kontrolü ve güvenli eski depolama rehberi.
 4. VM ve laboratuvar otomasyonu için mevcut `PackageInstaller` doğrulama zincirini kullanan katılımsız CLI profil çalıştırıcısı.
 5. `GameAudioCompatManager`'daki PE başlık doğrulaması ve geri alma desenini kullanan oyun bazlı DirectDraw / Glide wrapper (`dgVoodoo2` / `DDrawCompat` benzeri) desteği.
-6. Temiz Windows XP SP3 (`x86`/`x64`) ve Windows Vista SP2 (`x86`/`x64`) fiziksel ve sanal makine doğrulama matrisi.
+6. Temiz Windows XP SP3 (`x86`), XP SP2 (`x64`) ve Vista SP2 (`x86`/`x64`) fiziksel ve sanal makine doğrulama matrisi.
 
 ---
 

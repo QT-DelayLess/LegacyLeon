@@ -288,8 +288,16 @@ namespace LegacyLeon.Modules
                         return false;
                     }
 
-                    string[] anySstFiles = Directory.GetFiles(tempDir, "*.sst", SearchOption.TopDirectoryOnly);
-                    if (anySstFiles.Length > 0)
+                    // Allowlist strictly trusted root stores — never import delroots.sst or disallowed*.sst into Root
+                    string[] allowedRootSsts = { "roots.sst", "authroots.sst" };
+                    var safeSstFiles = new List<string>();
+                    foreach (string allowed in allowedRootSsts)
+                    {
+                        string candidate = Path.Combine(tempDir, allowed);
+                        if (File.Exists(candidate)) safeSstFiles.Add(candidate);
+                    }
+
+                    if (safeSstFiles.Count > 0)
                     {
                         int totalAdded = 0;
                         X509Store rootStore = null;
@@ -297,7 +305,7 @@ namespace LegacyLeon.Modules
                         {
                             rootStore = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
                             rootStore.Open(OpenFlags.ReadWrite);
-                            foreach (string sstFile in anySstFiles)
+                            foreach (string sstFile in safeSstFiles)
                             {
                                 var coll = new X509Certificate2Collection();
                                 coll.Import(sstFile);
@@ -307,7 +315,7 @@ namespace LegacyLeon.Modules
                                     totalAdded++;
                                 }
                             }
-                            logger($"[BAŞARILI] Çıkarılan .sst dosyalarından {totalAdded} sertifika LocalMachine\\Root deposuna aktarıldı.", LogLevel.Success);
+                            logger($"[BAŞARILI] Çıkarılan güvenilen .sst dosyalarından (roots.sst / authroots.sst) {totalAdded} sertifika LocalMachine\\Root deposuna aktarıldı.", LogLevel.Success);
                             return totalAdded > 0;
                         }
                         finally

@@ -581,7 +581,7 @@ namespace LegacyLeon.Modules
                 Version = "0.70.2",
                 Description = "FFmpeg-based DirectShow splitter and decoders for MP4, MKV, H.264, AAC and FLAC.",
                 SupportedOs = "WindowsXP",
-                MinServicePack = 3,
+                MinServicePack = 2,
                 MaxServicePack = 3,
                 Architecture = "Any",
                 Language = "Any",

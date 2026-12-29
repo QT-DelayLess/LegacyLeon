@@ -2,7 +2,7 @@
 
 **[English](README.md) | [Türkçe](README_TR.md)**
 
-One `.NET 4.0` binary. Zero third-party runtime bloat. Offline-first recovery and provisioning for **Windows XP SP3 (32/64-bit)** and **Windows Vista SP2 (32/64-bit)**, engineered properly.
+One `.NET 4.0` binary. Zero third-party runtime bloat. Offline-first recovery and provisioning for **Windows XP SP3 (x86), XP SP2 (x64), and Vista SP2 (x86/x64)**, engineered properly.
 
 [![Build LegacyLeon](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml/badge.svg)](https://github.com/QT-DelayLess/LegacyLeon/actions/workflows/build.yml)
 ![.NET Framework 4.0](https://img.shields.io/badge/.NET%20Framework-4.0-512BD4)
@@ -83,7 +83,7 @@ LegacyLeon consolidates dead-OS recovery into one portable executable built arou
 
 | Target / Constraint | Specification |
 | :--- | :--- |
-| **Target OS** | Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`) |
+| **Target OS** | Windows XP SP3 (`x86`), XP SP2 (`x64`), and Vista SP2 (`x86`/`x64`) |
 | **Runtime Target** | `.NET Framework 4.0` (`Client Profile` or `Full`), zero `.NET 4.5+` APIs |
 | **PE Configuration** | `AnyCPU`, `SubsystemVersion = 5.01`, `HighEntropyVA = false`, `useLegacyV2RuntimeActivationPolicy="true"` |
 | **Privilege Model** | Embedded `app.manifest` (`requireAdministrator`) plus per-module admin checks |
@@ -123,7 +123,7 @@ LegacyLeon/
 │   ├── Modules/                  # 19 backend modules (Cert, Time, Report, Package, DNS, Kernel, Audio, Display)
 │   ├── Theme/AeroTheme.cs        # Palette, GDI+ helpers, XP font fallback cache
 │   ├── tools/
-│   │   ├── packages/Packages.xml # Single source of truth (14 catalog + 9 companion entries)
+│   │   ├── packages/Packages.xml # Single source of truth (14 catalog + 10 companion entries)
 │   │   └── README.md             # Expected offline directory layout
 │   ├── App.config                # CLR v4 + legacy activation policy
 │   ├── app.manifest              # requireAdministrator manifest
@@ -143,7 +143,7 @@ LegacyLeon/
 3. SSD 4K partition alignment check and safe legacy storage guidance.
 4. Unattended CLI profile runner for scripted VM and lab provisioning via the existing `PackageInstaller` validation chain.
 5. Per-game DirectDraw / Glide wrapper deployment (`dgVoodoo2` / `DDrawCompat` style) reusing `GameAudioCompatManager`'s PE matching and rollback pattern.
-6. Bare-metal and VM verification matrix across clean Windows XP SP3 (`x86`/`x64`) and Windows Vista SP2 (`x86`/`x64`).
+6. Bare-metal and VM verification matrix across clean Windows XP SP3 (`x86`), XP SP2 (`x64`), and Vista SP2 (`x86`/`x64`).
 
 ---
 

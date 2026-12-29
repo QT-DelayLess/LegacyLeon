@@ -237,7 +237,7 @@
     Version="0.70.2"
     Description="FFmpeg-based DirectShow splitter and decoders for MP4, MKV, H.264, AAC and FLAC (Last XP-supported version: 0.70.2)."
     OS="WindowsXP"
-    MinServicePack="3"
+    MinServicePack="2"
     MaxServicePack="3"
     Architecture="Any"
     Language="Any"
