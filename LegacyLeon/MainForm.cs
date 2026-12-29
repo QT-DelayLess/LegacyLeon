@@ -33,6 +33,7 @@ namespace LegacyLeon
         private Label _lblClockDesc;
         private TextBox _txtNtpServer;
         private Label _lblTlsDesc;
+        private Label _lblSha2Desc;
         private Label _lblPosDesc;
         private Label _lblExFatDesc;
         private AeroButton _btnInstallExFat;
@@ -68,6 +69,11 @@ namespace LegacyLeon
         private AeroButton _btnInstallIrfan;
         private CheckBox _chkIrfanAssoc;
         private Label _lblDsoalDesc;
+
+        // Tab 4 read-only PCI missing-driver inspector UI references
+        private FlowLayoutPanel _flowTab4;
+        private Label _lblPciInspectorDesc;
+        private TextBox _txtMissingPciDevices;
 
         // Tab 5 visual modernization UI references
         private FlowLayoutPanel _flowTab5;
@@ -577,6 +583,8 @@ namespace LegacyLeon
             public IrfanViewStatusInfo Irfan;
             public string DsoalSummary;
             public Tls12StatusInfo Tls12Status;
+            public Sha2CodeSigningStatusInfo Sha2Status;
+            public List<PciMissingDeviceInfo> MissingPciDevices;
             public bool IsPosReadyApplied;
             public ClockStatusInfo ClockStatus;
         }
@@ -609,6 +617,8 @@ namespace LegacyLeon
                         Irfan = ImageViewerManager.EvaluateIrfanViewStatus(),
                         DsoalSummary = GameAudioCompatManager.GetDsoalAvailabilitySummary(),
                         Tls12Status = CertManager.EvaluateTls12Status(),
+                        Sha2Status = CertManager.EvaluateSha2CodeSigningStatus(),
+                        MissingPciDevices = KernelTweaks.ScanMissingPciDrivers(),
                         IsPosReadyApplied = CertManager.IsPosReadyApplied(),
                         ClockStatus = SystemTimeManager.EvaluateClockStatus()
                     };
@@ -737,6 +747,19 @@ namespace LegacyLeon
                     }
                 }
 
+                if (bundle.Sha2Status != null && _lblSha2Desc != null && !_lblSha2Desc.IsDisposed)
+                {
+                    _lblSha2Desc.Text = bundle.Sha2Status.DetailSummary;
+                    _lblSha2Desc.ForeColor = bundle.Sha2Status.IsReady
+                        ? AeroTheme.SuccessDark
+                        : Color.FromArgb(180, 83, 9);
+                }
+
+                if (bundle.MissingPciDevices != null)
+                {
+                    ApplyMissingPciDevicesToUi(bundle.MissingPciDevices);
+                }
+
                 if (_lblPosDesc != null && !_lblPosDesc.IsDisposed)
                 {
                     string posBadge = bundle.IsPosReadyApplied ? "[ETKİN]" : "[PASİF]";
@@ -820,6 +843,9 @@ namespace LegacyLeon
 
             if (_flowTab3 != null && !_flowTab3.IsDisposed)
                 UpdateFlowCardsLayout(_flowTab3);
+
+            if (_flowTab4 != null && !_flowTab4.IsDisposed)
+                UpdateFlowCardsLayout(_flowTab4);
 
             if (!_isBusy)
             {

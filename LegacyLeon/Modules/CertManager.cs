@@ -17,6 +17,16 @@ namespace LegacyLeon.Modules
         Enabled = 2
     }
 
+    public class Sha2CodeSigningStatusInfo
+    {
+        public bool IsReady { get; set; }
+        public string StatusBadge { get; set; }
+        public string WintrustVersion { get; set; }
+        public string Crypt32Version { get; set; }
+        public string DetailSummary { get; set; }
+        public string GuidanceText { get; set; }
+    }
+
     public class Tls12StatusInfo
     {
         public Tls12SupportState State { get; set; }
@@ -770,6 +780,178 @@ namespace LegacyLeon.Modules
         public static bool IsTLS12Configured()
         {
             return EvaluateTls12Status().State == Tls12SupportState.Enabled;
+        }
+
+        /// <summary>
+        /// Performs a read-only check for OS-level SHA-2 (SHA-256) code-signing support:
+        /// Vista SP2 (KB4474419 / wintrust.dll build >= 6003), XP SP3 (KB4471997 / KB968730),
+        /// Windows 7 (KB4474419 / wintrust.dll >= 6.1.7601.24382), Windows 8+ (native).
+        /// </summary>
+        public static Sha2CodeSigningStatusInfo EvaluateSha2CodeSigningStatus()
+        {
+            var info = new Sha2CodeSigningStatusInfo();
+            var specs = BrowserInstaller.InspectSystem();
+
+            FileVersionInfo wtFvi = ReadSystemDllVersion("wintrust.dll");
+            FileVersionInfo crFvi = ReadSystemDllVersion("crypt32.dll");
+            info.WintrustVersion = wtFvi != null ? $"{wtFvi.FileMajorPart}.{wtFvi.FileMinorPart}.{wtFvi.FileBuildPart}.{wtFvi.FilePrivatePart}" : "N/A";
+            info.Crypt32Version = crFvi != null ? $"{crFvi.FileMajorPart}.{crFvi.FileMinorPart}.{crFvi.FileBuildPart}.{crFvi.FilePrivatePart}" : "N/A";
+
+            if (specs.OsKind == WindowsOsKind.Windows8 ||
+                specs.OsKind == WindowsOsKind.Windows8_1 ||
+                specs.OsKind == WindowsOsKind.Windows10OrLater)
+            {
+                info.IsReady = true;
+                info.StatusBadge = "[SHA-2 HAZIR]";
+                info.GuidanceText = "İşletim sistemi yerleşik SHA-2 kod imzalama desteğine sahiptir.";
+                info.DetailSummary =
+                    $"{info.StatusBadge} Yerleşik SHA-2 desteği mevcut (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version}).";
+                return info;
+            }
+
+            if (specs.OsKind == WindowsOsKind.Windows7)
+            {
+                bool dllOk = wtFvi != null && CompareVersionParts(
+                    wtFvi.FileMajorPart, wtFvi.FileMinorPart, wtFvi.FileBuildPart, wtFvi.FilePrivatePart,
+                    6, 1, 7601, 24382) >= 0;
+                bool kbOk = dllOk || IsKbInstalledVistaCbs("KB4474419") || IsKbInstalledWmi("KB4474419");
+                info.IsReady = kbOk;
+                info.StatusBadge = kbOk ? "[SHA-2 HAZIR]" : "[SHA-2 EKSİK]";
+                info.GuidanceText = kbOk
+                    ? "Windows 7 KB4474419 SHA-2 desteği tespit edildi."
+                    : "SHA-256 imzalı modern kurulumlar için Windows 7 KB4474419 güncellemesi gereklidir.";
+                info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
+                return info;
+            }
+
+            if (specs.OsKind == WindowsOsKind.WindowsVista)
+            {
+                bool dllOk = wtFvi != null && wtFvi.FileMajorPart == 6 && wtFvi.FileMinorPart == 0 && wtFvi.FileBuildPart >= 6003;
+                bool kbOk = dllOk || IsKbInstalledVistaCbs("KB4474419") || IsKbInstalledWmi("KB4474419");
+                info.IsReady = kbOk;
+                info.StatusBadge = kbOk ? "[SHA-2 HAZIR]" : "[SHA-2 EKSİK]";
+                info.GuidanceText = kbOk
+                    ? "Windows Vista SP2 üzerinde KB4474419 SHA-2 kod imzalama desteği tespit edildi."
+                    : "Stok Vista SP2 SHA-256 kod imzalarını doğrulayamaz. Server 2008 SP2 uyumlu KB4474419 güncellemesi gereklidir.";
+                info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
+                return info;
+            }
+
+            if (specs.OsKind == WindowsOsKind.WindowsXP)
+            {
+                bool kb4471997 = IsKbInstalledXp("KB4471997");
+                bool kb968730 = IsKbInstalledXp("KB968730");
+                if (!kb4471997 && !kb968730)
+                {
+                    kb4471997 = IsKbInstalledWmi("KB4471997");
+                    if (!kb4471997) kb968730 = IsKbInstalledWmi("KB968730");
+                }
+
+                info.IsReady = kb4471997;
+                info.StatusBadge = kb4471997 ? "[SHA-2 HAZIR]" : "[SHA-2 EKSİK]";
+                info.GuidanceText = kb4471997
+                    ? "Windows XP KB4471997 SHA-2 güncellemesi tespit edildi."
+                    : kb968730
+                        ? "KB968730 (kısmi SHA-2 sertifika zinciri) tespit edildi ancak tam SHA-2 kod imzalama için KB4471997 önerilir."
+                        : "Stok Windows XP SP3 modern SHA-256 kod imzalarını doğrulayamaz. KB968730 / KB4471997 SHA-2 güncellemeleri gereklidir.";
+                info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
+                return info;
+            }
+
+            info.IsReady = false;
+            info.StatusBadge = "[SHA-2 EKSİK]";
+            info.GuidanceText = "Bu işletim sisteminde SHA-2 kod imzalama desteği doğrulanamadı.";
+            info.DetailSummary = $"{info.StatusBadge} {info.GuidanceText} (wintrust.dll: {info.WintrustVersion}, crypt32.dll: {info.Crypt32Version})";
+            return info;
+        }
+
+        private static FileVersionInfo ReadSystemDllVersion(string dllName)
+        {
+            try
+            {
+                string sysDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
+                if (string.IsNullOrEmpty(sysDir)) return null;
+                string full = Path.Combine(sysDir, dllName);
+                return File.Exists(full) ? FileVersionInfo.GetVersionInfo(full) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool IsKbInstalledXp(string kbId)
+        {
+            string[] paths =
+            {
+                $@"SOFTWARE\Microsoft\Updates\Windows XP\SP4\{kbId}",
+                $@"SOFTWARE\Microsoft\Updates\Windows XP\SP3\{kbId}",
+                $@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\HotFix\{kbId}"
+            };
+            foreach (string path in paths)
+            {
+                try
+                {
+                    using (var key = Registry.LocalMachine.OpenSubKey(path, false))
+                    {
+                        if (key != null) return true;
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        private static bool IsKbInstalledVistaCbs(string kbId)
+        {
+            try
+            {
+                using (var pkgs = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages", false))
+                {
+                    if (pkgs == null) return false;
+                    foreach (string name in pkgs.GetSubKeyNames())
+                    {
+                        if (name.IndexOf(kbId, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            using (var pkgKey = pkgs.OpenSubKey(name, false))
+                            {
+                                if (pkgKey != null)
+                                {
+                                    object stateObj = pkgKey.GetValue("CurrentState");
+                                    if (stateObj is int)
+                                    {
+                                        int state = (int)stateObj;
+                                        if (state == 0x70 || state == 0x50)
+                                            return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool IsKbInstalledWmi(string kbId)
+        {
+            try
+            {
+                using (var searcher = new ManagementObjectSearcher($"SELECT HotFixID FROM Win32_QuickFixEngineering WHERE HotFixID = '{kbId}'"))
+                using (var results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         /// <summary>

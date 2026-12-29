@@ -40,6 +40,8 @@ namespace LegacyLeon.Modules
             var smoothing = DisplayTweaks.GetCurrentState();
             bool isAdmin = ProcessRunner.IsAdministrator();
             Tls12StatusInfo tlsStatus = CertManager.EvaluateTls12Status();
+            Sha2CodeSigningStatusInfo sha2Status = CertManager.EvaluateSha2CodeSigningStatus();
+            List<PciMissingDeviceInfo> missingPci = KernelTweaks.ScanMissingPciDrivers();
             bool posReady = CertManager.IsPosReadyApplied();
 
             string hostValue = sanitizeSensitiveData ? "<REDACTED-HOST>" : Environment.MachineName;
@@ -68,6 +70,7 @@ namespace LegacyLeon.Modules
                 sb.AppendLine();
                 sb.AppendLine("## 2. Security, TLS & Updates");
                 sb.AppendLine($"- **TLS 1.2:** {tlsStatus.StatusBadge} (schannel.dll: {tlsStatus.SchannelDllVersion ?? "N/A"}, {tlsStatus.UpdateDetail})");
+                sb.AppendLine($"- **SHA-2 Code Signing:** {sha2Status.StatusBadge} (wintrust.dll: {sha2Status.WintrustVersion}, crypt32.dll: {sha2Status.Crypt32Version})");
                 sb.AppendLine($"- **POSReady 2009 Registry:** {(posReady ? "Enabled" : "Disabled / Not Applied")}");
                 sb.AppendLine($"- **exFAT (KB955704):** {PackageCatalog.FormatStatusBadge(exfat.Status)} (exfat.sys: {exfat.ExFatDriverVersion ?? "N/A"}, MUI: {(exfat.IsMuiSystem ? "Yes" : "No")})");
                 sb.AppendLine($"- **MS17-010 (KB4012598):** {PackageCatalog.FormatStatusBadge(ms17.Status)} (srv.sys: {ms17.CurrentComponentVersion ?? "N/A"})");
@@ -101,6 +104,19 @@ namespace LegacyLeon.Modules
                         sb.AppendLine($"| {SanitizeTextPath(a.Description, sanitizeSensitiveData)} | {typeLabel} | {a.DriverVersion} | {ip} | {gw} | {dns} | {modeLabel} |");
                     }
                 }
+                sb.AppendLine();
+                sb.AppendLine("## 5. Missing / Errored Hardware Devices (PCI/PnP)");
+                if (missingPci.Count == 0)
+                {
+                    sb.AppendLine("- None detected (`ConfigManagerErrorCode != 0` returned 0 entries).");
+                }
+                else
+                {
+                    foreach (var d in missingPci)
+                    {
+                        sb.AppendLine($"- `{d.HardwareIdShort}` | {d.Name} | {d.ErrorDescription}");
+                    }
+                }
             }
             else
             {
@@ -122,6 +138,7 @@ namespace LegacyLeon.Modules
                 sb.AppendLine();
                 sb.AppendLine("[2. SECURITY, TLS & UPDATES]");
                 sb.AppendLine($"TLS 1.2         : {tlsStatus.StatusBadge} (schannel.dll: {tlsStatus.SchannelDllVersion ?? "N/A"}, {tlsStatus.UpdateDetail})");
+                sb.AppendLine($"SHA-2 Signing   : {sha2Status.StatusBadge} (wintrust.dll: {sha2Status.WintrustVersion}, crypt32.dll: {sha2Status.Crypt32Version})");
                 sb.AppendLine($"POSReady 2009   : {(posReady ? "Enabled" : "Disabled / Not Applied")}");
                 sb.AppendLine($"exFAT (KB955704): {PackageCatalog.FormatStatusBadge(exfat.Status)} (exfat.sys: {exfat.ExFatDriverVersion ?? "N/A"}, MUI: {(exfat.IsMuiSystem ? "Yes" : "No")})");
                 sb.AppendLine($"MS17-010        : {PackageCatalog.FormatStatusBadge(ms17.Status)} (srv.sys: {ms17.CurrentComponentVersion ?? "N/A"})");
@@ -145,6 +162,19 @@ namespace LegacyLeon.Modules
                     string gw = SanitizeNetworkField(a.DefaultGateway, sanitizeSensitiveData, false);
                     string dns = SanitizeNetworkField(a.DnsServers, sanitizeSensitiveData, true);
                     sb.AppendLine($"- {SanitizeTextPath(a.Description, sanitizeSensitiveData)} | {(a.IsWireless ? "Wi-Fi" : "Ethernet")} | Drv: {a.DriverVersion} | IP: {ip} | GW: {gw} | DNS: {dns}");
+                }
+                sb.AppendLine();
+                sb.AppendLine("[5. MISSING / ERRORED HARDWARE DEVICES (PCI/PnP)]");
+                if (missingPci.Count == 0)
+                {
+                    sb.AppendLine("None detected.");
+                }
+                else
+                {
+                    foreach (var d in missingPci)
+                    {
+                        sb.AppendLine($"- {d.HardwareIdShort} | {d.Name} | {d.ErrorDescription}");
+                    }
                 }
             }
 

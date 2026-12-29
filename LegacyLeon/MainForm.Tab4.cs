@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using LegacyLeon.Controls;
 using LegacyLeon.Modules;
+using LegacyLeon.Theme;
 
 namespace LegacyLeon
 {
@@ -11,8 +17,8 @@ namespace LegacyLeon
 
         private void BuildTab4KernelTweaks(Panel parent)
         {
-            var flow = CreateResponsiveFlowPanel(parent);
-            int cardWidth = GetResponsiveCardWidth(flow);
+            _flowTab4 = CreateResponsiveFlowPanel(parent);
+            int cardWidth = GetResponsiveCardWidth(_flowTab4);
 
             // Card 1: SATA AHCI / NVMe Driver Helper
             bool ahciPrepEligible = _systemSpecs.IsAhciPrepSupportedOs;
@@ -78,7 +84,99 @@ namespace LegacyLeon
             cardAhci.Controls.Add(btnInjectInf);
 
             RecalculateCardLayout(cardAhci);
-            flow.Controls.Add(cardAhci);
+            _flowTab4.Controls.Add(cardAhci);
+
+            // Card 1b: Read-Only PCI Missing-Driver & Hardware ID Inspector
+            var cardPci = new AeroCard
+            {
+                Width = cardWidth,
+                Height = 200,
+                Title = "Sürücüsü Eksik Aygıt & PCI Donanım Kimliği Müfettişi (Salt Okunur)",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _lblPciInspectorDesc = CreateCardDescriptionLabel(
+                cardWidth,
+                "Kontrol ediliyor...\r\nWin32_PnPEntity (ConfigManagerErrorCode != 0) üzerinden eksik sürücüleri PCI\\VEN_...&DEV_... kimliğiyle listeler. Hiçbir sürücü indirmez veya kurmaz.",
+                hasRightButtons: false);
+            cardPci.Controls.Add(_lblPciInspectorDesc);
+
+            _txtMissingPciDevices = new TextBox
+            {
+                Location = new Point(16, 86),
+                Size = new Size(Math.Max(220, cardWidth - 36), 64),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                Font = AeroTheme.GetSafeMonospaceFont(8.25f),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = AeroTheme.TextDark,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Text = "Taranıyor..."
+            };
+            cardPci.Controls.Add(_txtMissingPciDevices);
+
+            var btnRescanPci = new AeroButton
+            {
+                Text = "Aygıtları Yeniden Tara",
+                Location = new Point(16, 158),
+                Size = new Size(175, 28),
+                IsPrimary = false
+            };
+            btnRescanPci.Click += (s, ev) =>
+            {
+                if (_lblPciInspectorDesc != null && !_lblPciInspectorDesc.IsDisposed)
+                {
+                    _lblPciInspectorDesc.Text = "PCI / PnP aygıtları taranıyor...";
+                }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    var items = KernelTweaks.ScanMissingPciDrivers();
+                    try
+                    {
+                        if (!IsDisposed && !Disposing && IsHandleCreated)
+                        {
+                            BeginInvoke(new Action(() =>
+                            {
+                                ApplyMissingPciDevicesToUi(items);
+                                AppendLog($"[PCI MÜFETTİŞİ] Tarama tamamlandı: {items.Count} sorunlu/eksik sürücülü aygıt bulundu.", LogLevel.Info);
+                            }));
+                        }
+                    }
+                    catch { }
+                });
+            };
+            cardPci.Controls.Add(btnRescanPci);
+
+            var btnCopyPci = new AeroButton
+            {
+                Text = "PCI Kimliklerini Kopyala",
+                Location = new Point(197, 158),
+                Size = new Size(195, 28),
+                IsPrimary = true
+            };
+            btnCopyPci.Click += (s, ev) =>
+            {
+                string content = _txtMissingPciDevices != null ? _txtMissingPciDevices.Text : string.Empty;
+                if (string.IsNullOrEmpty(content))
+                {
+                    AppendLog("[BİLGİ] Kopyalanacak PCI kimliği bulunmuyor.", LogLevel.Info);
+                    return;
+                }
+                try
+                {
+                    Clipboard.SetText(content, TextDataFormat.UnicodeText);
+                    AppendLog("[BAŞARILI] Eksik aygıt / PCI kimliği listesi panoya kopyalandı.", LogLevel.Success);
+                }
+                catch (ExternalException ex)
+                {
+                    AppendLog($"[UYARI] Pano erişilemiyor (0x{ex.ErrorCode:X8}).", LogLevel.Warning);
+                }
+            };
+            cardPci.Controls.Add(btnCopyPci);
+
+            RecalculateCardLayout(cardPci);
+            _flowTab4.Controls.Add(cardPci);
 
             // Card 2: PAE 4GB+ RAM Limit Unlocker
             bool paeEligible = _systemSpecs.IsPaeSupportedOs;
@@ -126,7 +224,7 @@ namespace LegacyLeon
             cardPae.Controls.Add(btnLaunchPatchPae);
 
             RecalculateCardLayout(cardPae);
-            flow.Controls.Add(cardPae);
+            _flowTab4.Controls.Add(cardPae);
 
             // Card 3: Vista Extended Kernel
             bool vistaExkEligible = _systemSpecs.IsVistaSp2X64;
@@ -159,7 +257,7 @@ namespace LegacyLeon
             cardVistaExk.Controls.Add(btnDeployVistaExk);
 
             RecalculateCardLayout(cardVistaExk);
-            flow.Controls.Add(cardVistaExk);
+            _flowTab4.Controls.Add(cardVistaExk);
 
             // Card 4: Performance Tweaks
             bool perfEligible = _systemSpecs.IsLegacyTargetOs;
@@ -192,7 +290,40 @@ namespace LegacyLeon
             cardTweaks.Controls.Add(btnApplyTweaks);
 
             RecalculateCardLayout(cardTweaks);
-            flow.Controls.Add(cardTweaks);
+            _flowTab4.Controls.Add(cardTweaks);
+        }
+
+        private void ApplyMissingPciDevicesToUi(List<PciMissingDeviceInfo> devices)
+        {
+            if (_lblPciInspectorDesc == null || _lblPciInspectorDesc.IsDisposed ||
+                _txtMissingPciDevices == null || _txtMissingPciDevices.IsDisposed)
+                return;
+
+            if (devices == null || devices.Count == 0)
+            {
+                _lblPciInspectorDesc.Text =
+                    "[OK] Sürücüsü eksik veya hata kodu bildiren (ConfigManagerErrorCode != 0) aygıt tespit edilmedi.";
+                _lblPciInspectorDesc.ForeColor = AeroTheme.SuccessDark;
+                _txtMissingPciDevices.Text = "Tüm algılanan PnP / PCI aygıtlarının sürücü durumu normal görünüyor.";
+            }
+            else
+            {
+                _lblPciInspectorDesc.Text =
+                    $"[BİLGİ] {devices.Count} adet eksik sürücülü veya hatalı aygıt tespit edildi (salt okunur — hiçbir sürücü yüklenmez).";
+                _lblPciInspectorDesc.ForeColor = Color.FromArgb(180, 83, 9);
+
+                var sb = new StringBuilder();
+                foreach (var d in devices)
+                {
+                    sb.AppendLine($"{d.HardwareIdShort} | {d.Name} | {d.ErrorDescription}");
+                }
+                _txtMissingPciDevices.Text = sb.ToString().TrimEnd();
+            }
+
+            if (_flowTab4 != null && !_flowTab4.IsDisposed)
+            {
+                UpdateFlowCardsLayout(_flowTab4);
+            }
         }
 
         #endregion

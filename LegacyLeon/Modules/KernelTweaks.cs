@@ -1,12 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace LegacyLeon.Modules
 {
+    public class PciMissingDeviceInfo
+    {
+        public string Name { get; set; }
+        public string PnpDeviceId { get; set; }
+        public string HardwareIdShort { get; set; }
+        public int ErrorCode { get; set; }
+        public string ErrorDescription { get; set; }
+    }
+
     /// <summary>
     /// Low-level kernel patching, storage driver injection (SATA AHCI / NVMe),
     /// PAE 4GB+ RAM unlocker, Vista Extended Kernel deployment, and legacy performance optimizations.
@@ -475,6 +486,119 @@ namespace LegacyLeon.Modules
                 logger("[UYARI] 'tools\\extended_kernel\\setup.exe' veya 'tools\\vista_exk_setup.exe' kurulum paketi bulunamadı.", LogLevel.Warning);
                 logger("Lütfen win32ss Vista Extended Kernel kurulum dosyasını 'tools\\extended_kernel\\' klasörüne yerleştirin.", LogLevel.Info);
                 return false;
+            }
+        }
+
+        #endregion
+
+        #region Read-Only PCI / PnP Missing-Driver Inspector
+
+        /// <summary>
+        /// Performs a 100% read-only WMI query for PnP devices reporting ConfigManagerErrorCode != 0
+        /// so users can identify missing XP/Vista drivers by PCI\VEN_...&amp;DEV_... Hardware ID without risking BSOD.
+        /// </summary>
+        public static List<PciMissingDeviceInfo> ScanMissingPciDrivers()
+        {
+            var list = new List<PciMissingDeviceInfo>();
+            try
+            {
+                using (var searcher = new ManagementObjectSearcher(
+                    "SELECT Name, PNPDeviceID, ConfigManagerErrorCode, HardwareID FROM Win32_PnPEntity WHERE ConfigManagerErrorCode != 0"))
+                using (ManagementObjectCollection results = searcher.Get())
+                {
+                    foreach (ManagementObject mo in results)
+                    {
+                        using (mo)
+                        {
+                            string pnpId = (mo["PNPDeviceID"] as string) ?? string.Empty;
+                            string name = (mo["Name"] as string) ?? "Bilinmeyen Aygıt";
+                            int errCode = 0;
+                            if (mo["ConfigManagerErrorCode"] != null)
+                            {
+                                try { errCode = Convert.ToInt32(mo["ConfigManagerErrorCode"]); } catch { }
+                            }
+
+                            string[] hwIds = mo["HardwareID"] as string[];
+                            string shortId = ExtractPrimaryHardwareId(hwIds, pnpId);
+
+                            list.Add(new PciMissingDeviceInfo
+                            {
+                                Name = name,
+                                PnpDeviceId = pnpId,
+                                HardwareIdShort = shortId,
+                                ErrorCode = errCode,
+                                ErrorDescription = DescribeConfigManagerError(errCode)
+                            });
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Return empty list if WMI is unavailable
+            }
+
+            return list;
+        }
+
+        private static string ExtractPrimaryHardwareId(string[] hardwareIds, string fallbackPnpId)
+        {
+            string source = null;
+            if (hardwareIds != null && hardwareIds.Length > 0)
+            {
+                foreach (string h in hardwareIds)
+                {
+                    if (!string.IsNullOrEmpty(h) &&
+                        h.StartsWith(@"PCI\VEN_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        source = h;
+                        break;
+                    }
+                }
+                if (source == null)
+                {
+                    source = hardwareIds[0];
+                }
+            }
+
+            if (string.IsNullOrEmpty(source))
+            {
+                source = fallbackPnpId ?? "Bilinmiyor";
+            }
+
+            Match pciMatch = Regex.Match(
+                source,
+                @"(PCI\\VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}(?:&SUBSYS_[0-9A-F]{8})?)",
+                RegexOptions.IgnoreCase);
+            if (pciMatch.Success)
+            {
+                return pciMatch.Groups[1].Value.ToUpperInvariant();
+            }
+
+            Match usbMatch = Regex.Match(
+                source,
+                @"(USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4})",
+                RegexOptions.IgnoreCase);
+            if (usbMatch.Success)
+            {
+                return usbMatch.Groups[1].Value.ToUpperInvariant();
+            }
+
+            return source;
+        }
+
+        private static string DescribeConfigManagerError(int code)
+        {
+            switch (code)
+            {
+                case 1: return "Yapılandırılmamış (Kod 1)";
+                case 10: return "Başlatılamadı (Kod 10)";
+                case 18: return "Sürücüyü yeniden yükleyin (Kod 18)";
+                case 22: return "Devre dışı (Kod 22)";
+                case 28: return "Sürücü yüklü değil (Kod 28)";
+                case 31: return "Sürücü yüklenemedi (Kod 31)";
+                case 43: return "Aygıt sorun bildirdi (Kod 43)";
+                default: return $"Aygıt Hatası (Kod {code})";
             }
         }
 

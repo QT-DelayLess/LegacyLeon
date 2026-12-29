@@ -221,6 +221,23 @@ namespace LegacyLeon
             RecalculateCardLayout(cardTls);
             _flowTab1.Controls.Add(cardTls);
 
+            // Card 3b: Read-Only SHA-2 Code-Signing Readiness Badge
+            var cardSha2 = new AeroCard
+            {
+                Width = cardWidth,
+                Height = 96,
+                Title = "SHA-2 Kod İmzalama Hazırlık Kontrolü (KB4474419 / KB968730-KB4471997)",
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            _lblSha2Desc = CreateCardDescriptionLabel(
+                cardWidth,
+                "Kontrol ediliyor...\r\nSalt okunur wintrust.dll / crypt32.dll ve SHA-2 kod imzalama güncellemesi denetimi.",
+                hasRightButtons: false);
+            cardSha2.Controls.Add(_lblSha2Desc);
+            RecalculateCardLayout(cardSha2);
+            _flowTab1.Controls.Add(cardSha2);
+
             // Card 4: POSReady 2009 Registry Injection
             bool posEligible = _systemSpecs.IsPosReadySupportedOs;
             string posDescText = posEligible
