@@ -50,7 +50,7 @@ namespace LegacyLeon.Modules
             var sb = new StringBuilder();
             if (markdownFormat)
             {
-                sb.AppendLine("# LegacyLeon v1.2.3 System & Compatibility Report");
+                sb.AppendLine("# LegacyLeon v1.3.0 System & Compatibility Report");
                 sb.AppendLine();
                 sb.AppendLine($"- **Generated (UTC):** {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}");
                 sb.AppendLine($"- **Sanitized:** {(sanitizeSensitiveData ? "Yes" : "No")}");
@@ -129,7 +129,7 @@ namespace LegacyLeon.Modules
             else
             {
                 sb.AppendLine("============================================================");
-                sb.AppendLine("LegacyLeon v1.2.3 - System & Compatibility Report");
+                sb.AppendLine("LegacyLeon v1.3.0 - System & Compatibility Report");
                 sb.AppendLine("============================================================");
                 sb.AppendLine($"Generated (UTC) : {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}");
                 sb.AppendLine($"Sanitized       : {(sanitizeSensitiveData ? "Yes" : "No")}");

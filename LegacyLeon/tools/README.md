@@ -68,14 +68,25 @@ tools/
 │   │   └── WindowsXP-KB942288-v3-x86.exe
 │   └── Vista/
 │       ├── Windows6.0-KB4012598-v2-x86.msu
-│       └── Windows6.0-KB4012598-v2-x64.msu
+│       ├── Windows6.0-KB4012598-v2-x64.msu
+│       ├── Windows6.0-KB4474419-v3-x86.msu  (Optional SHA-2 rollup, 6002 -> 6003)
+│       ├── Windows6.0-KB4474419-v3-x64.msu
+│       ├── Windows6.0-KB4499180-x86.msu     (Optional BlueKeep RDP fix)
+│       └── Windows6.0-KB4499180-x64.msu
 ├── utilities/
 │   ├── 7zip/
 │   │   ├── 7z-x86.exe
 │   │   └── 7z-x64.exe
+│   ├── SumatraPDF/
+│   │   └── SumatraPDF.exe                (Pinned v3.1.2, PE 5.01 — last XP/Vista release)
 │   └── IrfanView/
 │       ├── iview476_setup.exe
 │       └── iview476_x64_setup.exe
+├── graphics/
+│   └── cnc-ddraw/
+│       └── ddraw.dll                     (Pinned v7.1.0.0 x86, PE 5.01)
+├── drivers/
+│   └── xbox360/                          (Manual only: Xbox360_32Eng.exe / Xbox360_64Eng.exe)
 ├── multimedia/
 │   ├── LAV/
 │   │   └── LAVFilters-0.70.2-Installer.exe

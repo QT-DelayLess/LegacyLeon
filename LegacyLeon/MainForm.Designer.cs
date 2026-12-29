@@ -67,7 +67,7 @@ namespace LegacyLeon
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new System.Drawing.Size(161, 30);
             this.lblTitle.TabIndex = 0;
-            this.lblTitle.Text = "LEGACYLEON v1.2.3";
+            this.lblTitle.Text = "LEGACYLEON v1.3.0";
             // 
             // lblSubtitle
             // 
@@ -377,7 +377,7 @@ namespace LegacyLeon
             this.MinimumSize = new System.Drawing.Size(760, 520);
             this.Name = "MainForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "LegacyLeon v1.2.3 — Windows XP / Vista Modernization & Provisioning Utility";
+            this.Text = "LegacyLeon v1.3.0 — Windows XP / Vista Modernization & Provisioning Utility";
             this.Load += new System.EventHandler(this.MainForm_Load);
             this.pnlHeader.ResumeLayout(false);
             this.pnlHeader.PerformLayout();

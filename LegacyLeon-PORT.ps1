@@ -73,7 +73,7 @@ if ($ExtraArgs -and $ExtraArgs.Count -gt 0) {
 
 function Show-Usage {
     Write-Host ""
-    Write-Host "LegacyLeon-PORT v1.2.1 - Offline USB Kit Builder (Windows 10/11 PowerShell 5.1+)" -ForegroundColor Cyan
+    Write-Host "LegacyLeon-PORT v1.3.0 - Offline USB Kit Builder (Windows 10/11 PowerShell 5.1+)" -ForegroundColor Cyan
     Write-Host "Single source of truth: tools\packages\Packages.xml"
     Write-Host ""
     Write-Host "Usage:"
@@ -105,7 +105,7 @@ if ([string]::IsNullOrWhiteSpace($Profile)) {
     else {
         Write-Host ""
         Write-Host "=================================================================" -ForegroundColor Cyan
-        Write-Host " LegacyLeon-PORT v1.2.1 - Offline USB Kit Builder" -ForegroundColor Cyan
+        Write-Host " LegacyLeon-PORT v1.3.0 - Offline USB Kit Builder" -ForegroundColor Cyan
         Write-Host " Official upstream downloads only | SHA-256 + Authenticode check" -ForegroundColor DarkCyan
         Write-Host "=================================================================" -ForegroundColor Cyan
         Write-Host "  [1] minimal  - Sertifika (.sst) + Supermium + Mypal 68 + 7-Zip x86 + .NET 4.0"
@@ -140,9 +140,9 @@ try { $proto = $proto -bor [Net.SecurityProtocolType]::Tls11 } catch { }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LegacyLeon-PORT/1.2.1"
+$UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LegacyLeon-PORT/1.3.0"
 $GitHubHeaders = @{
-    "User-Agent" = "LegacyLeon-PORT/1.2.1"
+    "User-Agent" = "LegacyLeon-PORT/1.3.0"
     "Accept"     = "application/vnd.github+json"
 }
 

@@ -110,7 +110,7 @@ namespace LegacyLeon
             BuildTabs();
             StartRuntimeScanAsync();
 
-            AppendLog("LegacyLeon v1.2.3 başlatıldı. Windows XP / Vista Hazırlık ve Modernizasyon Paketi Hazır.", LogLevel.Success);
+            AppendLog("LegacyLeon v1.3.0 başlatıldı. Windows XP / Vista Hazırlık ve Modernizasyon Paketi Hazır.", LogLevel.Success);
             AppendLog($"Algılanan Sistem: {_systemSpecs.OsName} ({_systemSpecs.ServicePack}) [{(_systemSpecs.Is64Bit ? "x64" : "x86")}], RAM: {_systemSpecs.TotalRamGB:N1} GB, Çekirdek: {_systemSpecs.CpuCores}", LogLevel.Info);
 
             ClockStatusInfo initialClock = SystemTimeManager.EvaluateClockStatus();
