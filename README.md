@@ -152,3 +152,5 @@ LegacyLeon/
 External installers, updates, and runtimes referenced by LegacyLeon remain governed by their respective vendor licenses and are not redistributed in this repository. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md).
 
 LegacyLeon's own source code is released under the [MIT License](LICENSE).
+
+Release history: [CHANGELOG.md](CHANGELOG.md) | VM verification checklist: [docs/VM_TEST_CHECKLIST.md](docs/VM_TEST_CHECKLIST.md)

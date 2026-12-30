@@ -152,3 +152,5 @@ LegacyLeon/
 LegacyLeon tarafından referans verilen harici kurulum paketleri, güncellemeler ve çalışma zamanları kendi üretici lisanslarına tabidir ve bu depoda yeniden dağıtılmaz. Ayrıntılar için [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) ve [`docs/THIRD_PARTY_COMPONENTS.md`](docs/THIRD_PARTY_COMPONENTS.md) dosyalarına bakın.
 
 LegacyLeon'un kendi kaynak kodu [MIT Lisansı](LICENSE) altında yayınlanmıştır.
+
+Sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md) | VM doğrulama kontrol listesi: [docs/VM_TEST_CHECKLIST.md](docs/VM_TEST_CHECKLIST.md)
