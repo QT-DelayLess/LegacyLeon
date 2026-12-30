@@ -87,8 +87,8 @@ jobs:
             throw "Expected 18 catalog packages in Packages.xml, got $pkgCount"
           }
 
-      - name: Verify LegacyLeon-PORT script syntax and dry-run
-        shell: pwsh
+      - name: Run CI smoke checks (catalog, certs, report redaction, PORT profiles)
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $tokens = $null
@@ -98,10 +98,7 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.ToString() }
             throw "LegacyLeon-PORT.ps1 has $($errors.Count) syntax error(s)"
           }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'LegacyLeon-PORT.ps1' -Profile all -DryRun -NoPause
-          if ($LASTEXITCODE -ne 0) {
-            throw "LegacyLeon-PORT.ps1 dry-run exited with code $LASTEXITCODE"
-          }
+          & '.\scripts\smoke_check.ps1'
 
       - name: Stage portable package
         shell: pwsh
